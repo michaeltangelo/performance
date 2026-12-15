@@ -4,94 +4,160 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0b0d">
 <title>Jam Circle</title>
 <style>
   :root {
-    --bg: #faf8f5; --panel: #ffffff; --ink: #1f1d1a; --muted: #6b665e; --line: #e6e1d8;
-    --chip-ink: #1f1d1a; --dim: 0.28; color-scheme: light;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #171614; --panel: #211f1c; --ink: #f1ede6; --muted: #a39d93; --line: #38342e; --dim: 0.22; color-scheme: dark; }
+    --bg: #0b0b0d; --panel: #16161a; --cell: #23232a; --line: #26262d;
+    --ink: #f3f3f5; --muted: #9292a0; --faint: #62626e; --focus: #8ab4ff;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased;
     font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  .wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; }
-  header h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -0.01em; }
-  header p { margin: 0; color: var(--muted); font-size: 0.9rem; }
-  .bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 12px 0 0; font-size: 0.85rem; color: var(--muted); }
-  .bar a, .bar button { color: inherit; font: inherit; background: none; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; text-decoration: none; cursor: pointer; }
-  .bar a:hover, .bar button:hover { color: var(--ink); border-color: var(--muted); }
-  h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 32px 0 10px; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .wrap { max-width: 600px; margin: 0 auto;
+    padding: calc(28px + env(safe-area-inset-top)) 16px calc(36px + env(safe-area-inset-bottom)); }
+  .t { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .label, h2 { font-size: 11px; font-weight: 600; letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted); margin: 0; }
 
-  /* song strip */
-  .strip { display: flex; height: 44px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
-  .seg { min-width: 2px; border-right: 1px solid rgba(0,0,0,0.12); cursor: pointer; position: relative;
-    display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 600; color: #1f1d1a; overflow: hidden; white-space: nowrap; }
-  .seg:last-child { border-right: 0; }
-  .ticks { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
-  .hint { font-size: 0.82rem; color: var(--muted); margin: 8px 0 0; }
+  /* header */
+  h1 { font-size: clamp(2.1rem, 10vw, 2.9rem); line-height: 1.05; letter-spacing: -0.035em; font-weight: 700; margin: 8px 0 0; }
+  .sub { margin: 8px 0 0; color: var(--muted); font-size: 0.93rem; }
+  .stats { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
+  .stats li { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px;
+    font-variant-numeric: tabular-nums; }
 
-  /* groups */
-  .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-  .group { background: var(--panel); border: 1px solid var(--line); border-left: 8px solid var(--c); border-radius: 10px;
-    padding: 10px 12px; cursor: pointer; text-align: left; color: inherit; font: inherit;
-    display: flex; flex-direction: column; justify-content: flex-start; }
-  .group[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 1px; }
-  .group .name { font-weight: 650; }
-  .group .meta { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .group .dancers { margin-top: 6px; font-size: 0.88rem; }
-  .group .dancers.empty { color: var(--muted); font-style: italic; }
-  .group .notes { margin-top: 4px; font-size: 0.8rem; color: var(--muted); }
+  /* song map: one line per chorus, block width = counts */
+  .cols { margin-top: 26px; }
+  .key { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+  .key i { width: 12px; height: 12px; border-radius: 3px; background: var(--cell); box-shadow: inset 0 0 0 1px #383842; }
+  .key span:last-child { margin-left: auto; color: var(--faint); }
+  .line + .line { margin-top: 13px; }
+  .line-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .line-head .t { font-size: 11px; color: var(--faint); }
+  .bar { display: flex; gap: 4px; }
+  .phrase { flex: var(--w) 1 0; display: flex; gap: 1px; min-width: 30px; }
+  .spacer { flex: var(--w) 1 0; }
+  .cell { flex: var(--w) 1 0; min-width: 0; height: 42px; position: relative; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c, var(--cell)); color: #111114; font-size: 12px; font-weight: 700; letter-spacing: 0.02em;
+    transition: opacity 0.18s; }
+  .phrase .cell:first-child { border-radius: 8px 0 0 8px; }
+  .phrase .cell:last-child { border-radius: 0 8px 8px 0; }
+  .phrase .cell:only-child { border-radius: 8px; }
+  .cell.dim { opacity: 0.35; }
+  .cell[aria-expanded="true"] { outline: 2px solid var(--ink); outline-offset: 2px; z-index: 1; }
+  @media (hover: hover) { .cell:hover { filter: brightness(1.12); } }
 
-  /* timeline */
-  .rows { display: flex; flex-direction: column; gap: 6px; }
-  .row { display: grid; grid-template-columns: 92px 1fr; gap: 4px 14px; background: var(--panel); border: 1px solid var(--line);
-    border-radius: 10px; padding: 10px 12px; transition: opacity .15s; }
-  .row .time { font-variant-numeric: tabular-nums; font-weight: 600; }
-  .row .counts { font-size: 0.78rem; color: var(--muted); }
-  .row .head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
-  .row .section { font-weight: 600; }
-  .row .notes { color: var(--muted); font-size: 0.9rem; grid-column: 2; }
-  .pill { display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--c); color: var(--chip-ink); font-size: 0.8rem; font-weight: 600; }
-  .row.dim, .seg.dim { opacity: var(--dim); }
-  @media (max-width: 520px) {
-    .row { grid-template-columns: 1fr; }
-    .row .notes { grid-column: 1; }
-    .seg span { display: none; }
+  /* dropdowns (block details, group details) */
+  .drop { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.22s ease; }
+  .drop.open { grid-template-rows: 1fr; }
+  .drop > div { overflow: hidden; min-height: 0; }
+  .card { margin-top: 10px; background: var(--panel); border-radius: 12px; padding: 12px 14px 13px; }
+  .card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .who { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+  .who small { font-weight: 400; font-size: 13px; color: var(--muted); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c, #5a5a66); flex: none; }
+  .card .t { font-size: 13px; color: var(--muted); }
+  .meta { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .names { margin-top: 9px; }
+  .note { margin: 9px 0 0; font-size: 14px; color: var(--muted); }
+
+  /* cast */
+  .cast-head { display: flex; justify-content: space-between; align-items: baseline; margin: 40px 0 10px; }
+  .cast-head span { font-size: 12px; color: var(--faint); }
+  .group { border-top: 1px solid var(--line); }
+  .group:last-child { border-bottom: 1px solid var(--line); }
+  .g-head { display: block; width: 100%; text-align: left; padding: 13px 0 12px; }
+  .g-row { display: flex; align-items: center; gap: 10px; }
+  .g-name { font-weight: 600; margin-right: auto; }
+  .g-row .t { font-size: 13px; color: var(--muted); }
+  .chev { width: 14px; height: 14px; flex: none; color: var(--faint); transition: transform 0.2s; }
+  [aria-expanded="true"] .chev, details[open] .chev { transform: rotate(180deg); }
+  .track { display: block; position: relative; height: 3px; border-radius: 2px; background: var(--line); margin-top: 11px; }
+  .track i { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 2px; background: var(--c); }
+  .g-names { display: block; margin-top: 10px; font-size: 14px; }
+  .g-more { padding: 0 0 13px; font-size: 13px; color: var(--muted); }
+  .g-more p { margin: 4px 0 0; }
+
+  /* notes + footer */
+  details { margin-top: 36px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  summary { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  .notes { padding-bottom: 6px; font-size: 14px; color: var(--muted); }
+  .notes ul { margin: 0 0 12px; padding-left: 18px; }
+  .notes li + li { margin-top: 4px; }
+  .notes p { margin: 0 0 12px; }
+  footer { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 22px; font-size: 12px; color: var(--faint); }
+  footer a, footer button { color: var(--muted); text-decoration: none; }
+  footer > :first-child { margin-right: auto; }
+  @media (hover: hover) { footer a:hover, footer button:hover { color: var(--ink); } }
+
+  /* loading + error */
+  .sk { height: 42px; border-radius: 8px; background: var(--cell); margin-top: 22px; animation: pulse 1s ease-in-out infinite alternate; }
+  .sk:nth-child(odd) { width: 62%; }
+  @keyframes pulse { from { opacity: 0.6; } to { opacity: 0.25; } }
+  .err { margin-top: 40px; color: var(--muted); }
+  .err button { display: block; margin-top: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px; color: var(--ink); }
+
+  @media (min-width: 920px) {
+    .wrap { max-width: 1000px; padding-top: 56px; }
+    .cols { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 64px; align-items: start; }
+    .key { height: 18px; }
+    .cast-head { margin: 0 0 16px; height: 18px; }
   }
-  .status { padding: 24px; text-align: center; color: var(--muted); }
-  .status.err { color: #b3261e; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1 id="title">Jam Circle</h1>
-    <p id="sub"></p>
-    <div class="bar">
-      <span id="updated">Loading…</span>
-      <button id="reload" type="button">Refresh</button>
-      <a id="edit" target="_blank" rel="noopener">Edit in Google Sheets</a>
-    </div>
+    <p class="label">Jam Circle</p>
+    <h1 id="title">&nbsp;</h1>
+    <p class="sub" id="sub"></p>
+    <ul class="stats" id="stats"></ul>
   </header>
-  <main id="main"><div class="status">Loading the song map…</div></main>
+  <main id="main"><div class="cols"><div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></div></main>
+  <footer>
+    <span id="updated">Loading…</span>
+    <button id="reload" type="button">Refresh</button>
+    <a id="edit" target="_blank" rel="noopener">Edit sheet</a>
+  </footer>
 </div>
 <script>
 const SHEET = "162fS3hsohyPt1Qb9MrWmUradRM1ajrmilIxuLAW20a4";
 const TABS = { song: 1085483464, casting: 208895177 };
+const ALL = "All Skate";
+// Same hues as the Sheet (red, orange, yellow, green, teal, blue, purple, magenta, tan), brightened for a dark page.
 const COLORS = {
-  "All Skate": "#e2e2e2",
-  "Spotlight 1": "#f4abab", "Spotlight 2": "#f4ae94", "Spotlight 3": "#fab219",
-  "Spotlight 4": "#91d68b", "Spotlight 5": "#7ad7b4", "Spotlight 6": "#9ec5f4",
-  "Spotlight 7": "#bfb9f5", "Solo Jazz 1": "#f3a8c3", "Solo Jazz 2": "#e6cfa8",
+  "Spotlight 1": "#ff7a7a", "Spotlight 2": "#ffa25e", "Spotlight 3": "#ffd44f",
+  "Spotlight 4": "#86e07f", "Spotlight 5": "#4fd9c2", "Spotlight 6": "#74b4ff",
+  "Spotlight 7": "#ad9eff", "Solo Jazz 1": "#ff85c8", "Solo Jazz 2": "#dcbf92",
 };
-const colorFor = m => COLORS[m] || "#d9d4ca";
-let selected = null;
+const CACHE = "jam-circle:data";
+const CHEV = '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg>';
 
-document.getElementById("edit").href = `https://docs.google.com/spreadsheets/d/${SHEET}/edit#gid=${TABS.song}`;
-document.getElementById("reload").onclick = load;
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const secs = t => { const m = /^(\d+):(\d{2})$/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : NaN; };
+const clock = ms => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const colorFor = m => COLORS[m] || "#c9c4ba";
+const names = s => (s || "").split(/\s*\n\s*/).filter(Boolean).join(", ");
+// "Spotlight 3" -> "S3", "Solo Jazz 2" -> "SJ2"
+const abbr = m => { const x = /^(.*?)\s*(\d+)$/.exec(m); return (x ? x[1] : m).split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase()).join("") + (x ? x[2] : ""); };
 
+let model = null, shown = "", busy = false;
+let cell = null;   // index of the open block in the map
+let group = null;  // name of the open group in the cast list
+let hi = null;     // group highlighted in the map (the last one picked in either place)
+
+/* ---------- data ---------- */
 function csvUrl(gid, range) {
   return `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&headers=1&gid=${gid}&range=${range}&t=${Date.now()}`;
 }
@@ -116,76 +182,187 @@ async function getRows(gid, range) {
   return parseCSV(t);
 }
 function toObjects(rows) {
-  const [head, ...rest] = rows;
+  const [head = [], ...rest] = rows;
   return rest.filter(r => r.some(v => v.trim())).map(r => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] || "").trim()])));
 }
-const secs = t => { const m = /^(\d+):(\d{2})$/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : NaN; };
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 async function load() {
-  const main = document.getElementById("main");
-  document.getElementById("updated").textContent = "Loading…";
+  if (busy) return;
+  busy = true;
+  $("#updated").textContent = model ? "Updating…" : "Loading…";
   try {
-    const [intro, song, cast] = await Promise.all([
-      getRows(TABS.song, "A1:A3"), getRows(TABS.song, "A5:F"), getRows(TABS.casting, "A4:G"),
+    const [intro, song, cast, castIntro] = await Promise.all([
+      getRows(TABS.song, "A1:A3"), getRows(TABS.song, "A5:F"),
+      getRows(TABS.casting, "A4:G"), getRows(TABS.casting, "A1:A2"),
     ]);
-    render(intro.map(r => r[0]), toObjects(song), toObjects(cast));
-    document.getElementById("updated").textContent =
-      "Live from the Google Sheet · loaded " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const data = { intro: intro.map(r => r[0] || ""), song: toObjects(song), cast: toObjects(cast), castNote: (castIntro[1] || [])[0] || "" };
+    if (!data.song.length) throw new Error("The song tab is empty");
+    const at = Date.now();
+    try { localStorage.setItem(CACHE, JSON.stringify({ at, data })); } catch {}
+    show(data, at);
+    $("#updated").textContent = "Live from Google Sheets · " + clock(at);
   } catch (e) {
-    main.innerHTML = `<div class="status err">Couldn't load the sheet: ${esc(e.message)}. Try Refresh in a minute.</div>`;
-    document.getElementById("updated").textContent = "Not loaded";
-  }
+    if (model) $("#updated").textContent = "Offline · saved " + clock(model.at);
+    else {
+      $("#main").innerHTML = `<div class="err">Couldn't load the song map. ${esc(e.message)}.<button type="button" id="retry">Try again</button></div>`;
+      $("#updated").textContent = "Not loaded";
+    }
+  } finally { busy = false; }
 }
 
-function render(intro, song, cast) {
-  const [title, ...notes] = intro;
-  document.getElementById("title").textContent = title || "Jam Circle";
-  document.title = (title || "Jam Circle").split("·")[0].trim() + " · Jam Circle";
-  document.getElementById("sub").textContent = notes[0] || "";
+/* ---------- model: lines (chorus) > phrases (A1, A2, Bridge, A3) > blocks (sheet rows) ---------- */
+function build(data, at) {
+  const rows = data.song.map((r, i) => {
+    const [head, ...rest] = (r.Section || "").split(" · ");
+    const tail = rest.join(" · ").trim();
+    const k = tail.search(/[,(]/);
+    return { ...r, i, s: secs(r.Start), e: secs(r.End), n: parseFloat(r.Counts),
+      lineName: head.trim() || "Section " + (i + 1),
+      phrase: (k < 0 ? tail : tail.slice(0, k)).trim(),
+      extra: k < 0 ? "" : tail.slice(k + 1).replace(/\)\s*$/, "").trim() };
+  });
+  const byCounts = rows.every(r => r.n > 0);
+  const lines = [];
+  for (const r of rows) {
+    r.w = byCounts ? r.n : Math.max(1, r.e - r.s || 1);
+    let l = lines[lines.length - 1];
+    if (!l || l.name !== r.lineName) lines.push(l = { i: lines.length, name: r.lineName, start: r.Start, phrases: [], total: 0 });
+    let p = l.phrases[l.phrases.length - 1];
+    if (!p || !r.phrase || p.name !== r.phrase) l.phrases.push(p = { name: r.phrase, rows: [], total: 0 });
+    p.rows.push(r); p.total += r.w; l.total += r.w; r.line = l.i;
+  }
+  return { ...data, at, rows, lines,
+    widest: Math.max(1, ...lines.map(l => l.total)),
+    length: Math.max(1, ...rows.map(r => r.e).filter(n => !isNaN(n))),
+    castBy: Object.fromEntries(data.cast.map(g => [g.Group, g])) };
+}
 
-  const total = Math.max(1, ...song.map(r => secs(r.End)).filter(n => !isNaN(n)));
-  const strip = song.map((r, i) => {
-    const d = Math.max(1, secs(r.End) - secs(r.Start) || 1);
-    const label = r.Mode === "All Skate" ? "" : r.Mode.replace("Spotlight ", "S").replace("Solo Jazz ", "SJ");
-    return `<div class="seg" data-i="${i}" data-mode="${esc(r.Mode)}" title="${esc(r.Start + "–" + r.End + " · " + r.Section + " · " + r.Mode)}"
-      style="flex:${d};background:${colorFor(r.Mode)}"><span>${esc(label)}</span></div>`;
-  }).join("");
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => { const s = Math.round(total * f); return `<span>${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</span>`; }).join("");
+/* ---------- render ---------- */
+function show(data, at) {
+  const sig = JSON.stringify(data);
+  model = build(data, at);
+  if (sig === shown) return;
+  shown = sig;
+  if (cell != null && !model.rows[cell]) cell = null;
+  if (group && !model.castBy[group]) group = null;
+  if (hi && !model.rows.some(r => r.Mode === hi)) hi = null;
 
-  const groups = cast.map(g => {
-    const dancers = g.Dancers ? esc(g.Dancers) : "No one cast yet";
-    return `<button type="button" class="group" data-mode="${esc(g.Group)}" aria-pressed="false" style="--c:${colorFor(g.Group)}">
-      <div class="name">${esc(g.Group)}</div>
-      <div class="meta">${esc(g.Time)} · ${esc(g.Counts)} counts · ${esc(g["Dances in"])}</div>
-      <div class="dancers${g.Dancers ? "" : " empty"}">${dancers}</div>
-      ${g.Notes ? `<div class="notes">${esc(g.Notes)}</div>` : ""}
-    </button>`;
-  }).join("");
+  const [title, ...artist] = (model.intro[0] || "Jam Circle").split("·");
+  $("#title").textContent = title.trim();
+  $("#sub").textContent = artist.join("·").trim();
+  document.title = title.trim() + " · Jam Circle";
+  const bpm = /(\d+)\s*BPM/i.exec(model.intro[1] || "");
+  const last = model.rows[model.rows.length - 1];
+  $("#stats").innerHTML = [bpm && bpm[1] + " BPM", last && last.End].filter(Boolean).map(s => `<li>${esc(s)}</li>`).join("");
 
-  const rows = song.map((r, i) => `<div class="row" data-i="${i}" data-mode="${esc(r.Mode)}">
-      <div><div class="time">${esc(r.Start)}–${esc(r.End)}</div><div class="counts">${esc(r.Counts)} counts</div></div>
-      <div class="head"><span class="section">${esc(r.Section)}</span><span class="pill" style="--c:${colorFor(r.Mode)}">${esc(r.Mode)}</span></div>
-      ${r["Music notes"] ? `<div class="notes">${esc(r["Music notes"])}</div>` : ""}
+  const map = model.lines.map(l => `<div class="line" data-l="${l.i}">
+      <div class="line-head"><span class="label">${esc(l.name)}</span><span class="t">${esc(l.start)}</span></div>
+      <div class="bar">${l.phrases.map(p => `<div class="phrase" style="--w:${p.total}">${p.rows.map(block).join("")}</div>`).join("")}${
+        l.total < model.widest ? `<span class="spacer" style="--w:${model.widest - l.total}"></span>` : ""}</div>
+      <div class="drop" aria-hidden="true"><div><div class="card"></div></div></div>
     </div>`).join("");
 
-  document.getElementById("main").innerHTML = `
-    <h2>The song</h2>
-    <div class="strip">${strip}</div><div class="ticks">${ticks}</div>
-    <p class="hint">Tap a group below (or a block above) to see when it dances. Gray is the All Skate: everyone.</p>
-    <h2>Groups</h2><div class="groups">${groups}</div>
-    <h2>Section by section</h2><div class="rows">${rows}</div>`;
+  const anyCast = model.cast.some(g => g.Dancers);
+  const cast = model.cast.map(g => {
+    const spans = [];  // when this group dances, back-to-back blocks joined into one stretch
+    for (const r of model.rows) if (r.Mode === g.Group && !isNaN(r.s) && !isNaN(r.e)) {
+      const prev = spans[spans.length - 1];
+      if (prev && r.s <= prev[1]) prev[1] = Math.max(prev[1], r.e); else spans.push([r.s, r.e]);
+    }
+    const segs = spans.map(([s, e]) => `<i style="left:${(s / model.length * 100).toFixed(2)}%;width:${((e - s) / model.length * 100).toFixed(2)}%"></i>`).join("");
+    const where = [g["Dances in"], g.Counts && g.Counts + " counts"].filter(Boolean).map(esc).join(" · ");
+    return `<div class="group" data-mode="${esc(g.Group)}" style="--c:${colorFor(g.Group)}">
+      <button type="button" class="g-head" aria-expanded="false">
+        <span class="g-row"><i class="dot"></i><span class="g-name">${esc(g.Group)}</span><span class="t">${esc(g.Time)}</span>${CHEV}</span>
+        <span class="track">${segs}</span>
+        ${g.Dancers ? `<span class="g-names">${esc(names(g.Dancers))}</span>` : ""}
+      </button>
+      <div class="drop" aria-hidden="true"><div><div class="g-more">${where}${g.Notes ? `<p>${esc(g.Notes)}</p>` : ""}</div></div></div>
+    </div>`;
+  }).join("");
 
-  document.querySelectorAll(".group, .seg").forEach(el => el.addEventListener("click", () => select(el.dataset.mode)));
-  select(selected, true);
+  const bullets = (model.intro[1] || "").split(" · ").map(s => s.trim()).filter(Boolean);
+  const paras = [model.intro[2], model.castNote].filter(Boolean);
+  const notes = bullets.length || paras.length ? `<details><summary><span class="label">Notes</span>${CHEV}</summary><div class="notes">
+      ${bullets.length ? `<ul>${bullets.map(b => `<li>${esc(b)}</li>`).join("")}</ul>` : ""}${paras.map(p => `<p>${esc(p)}</p>`).join("")}
+    </div></details>` : "";
+
+  $("#main").innerHTML = `<div class="cols">
+      <section aria-label="Song map">
+        <div class="key"><i></i><span>${ALL} · everyone</span><span>Tap a block</span></div>
+        ${map}
+      </section>
+      ${model.cast.length ? `<section aria-label="Cast">
+        <div class="cast-head"><h2>Cast</h2>${anyCast ? "" : "<span>Not cast yet</span>"}</div>
+        ${cast}
+      </section>` : ""}
+    </div>${notes}`;
+  apply();
 }
 
-function select(mode, keep) {
-  selected = keep ? mode : (selected === mode || mode === "All Skate" ? null : mode);
-  document.querySelectorAll(".row, .seg").forEach(el => el.classList.toggle("dim", !!selected && el.dataset.mode !== selected && el.dataset.mode !== "All Skate"));
-  document.querySelectorAll(".group").forEach(el => el.setAttribute("aria-pressed", String(el.dataset.mode === selected)));
+function block(r) {
+  const all = r.Mode === ALL;
+  return `<button type="button" class="cell" data-i="${r.i}" data-mode="${esc(r.Mode)}" aria-expanded="false"
+    aria-label="${esc(`${r.Section}, ${r.Mode}, ${r.Start} to ${r.End}`)}" title="${esc(`${r.Section} · ${r.Mode}`)}"
+    style="--w:${r.w}${all ? "" : ";--c:" + colorFor(r.Mode)}">${all ? "" : esc(abbr(r.Mode))}</button>`;
 }
 
+function card(r) {
+  const all = r.Mode === ALL;
+  const g = model.castBy[r.Mode];
+  const meta = [r.phrase, r.extra, r.Counts && r.Counts + " counts"].filter(Boolean).map(esc).join(" · ");
+  return `<div class="card-top">
+      <span class="who"><i class="dot"${all ? "" : ` style="--c:${colorFor(r.Mode)}"`}></i>${esc(r.Mode)}${all ? " <small>everyone</small>" : ""}</span>
+      <span class="t">${esc(r.Start)}–${esc(r.End)}</span>
+    </div>
+    ${meta ? `<div class="meta">${meta}</div>` : ""}
+    ${g && g.Dancers ? `<div class="names">${esc(names(g.Dancers))}</div>` : ""}
+    ${r["Music notes"] ? `<p class="note">${esc(r["Music notes"])}</p>` : ""}`;
+}
+
+// Reflect the three bits of state in the page without rebuilding it, so the dropdowns animate.
+function apply() {
+  $$(".cell").forEach(el => {
+    el.setAttribute("aria-expanded", String(+el.dataset.i === cell));
+    el.classList.toggle("dim", !!hi && el.dataset.mode !== hi);
+  });
+  $$(".line").forEach(el => {
+    const r = cell != null && model.rows[cell].line === +el.dataset.l ? model.rows[cell] : null;
+    const drop = $(".drop", el);
+    if (r) $(".card", drop).innerHTML = card(r);
+    drop.classList.toggle("open", !!r);
+    drop.setAttribute("aria-hidden", String(!r));
+  });
+  $$(".group").forEach(el => {
+    const on = el.dataset.mode === group;
+    $(".g-head", el).setAttribute("aria-expanded", String(on));
+    $(".drop", el).classList.toggle("open", on);
+    $(".drop", el).setAttribute("aria-hidden", String(!on));
+  });
+}
+
+$("#main").addEventListener("click", e => {
+  const c = e.target.closest(".cell"), g = e.target.closest(".g-head");
+  if (c) {
+    const i = +c.dataset.i;
+    cell = cell === i ? null : i;
+    hi = cell == null || c.dataset.mode === ALL ? null : c.dataset.mode;
+  } else if (g) {
+    const mode = g.parentElement.dataset.mode;
+    group = group === mode ? null : mode;
+    hi = group;
+  } else if (e.target.closest("#retry")) return load();
+  else return;
+  apply();
+});
+
+$("#edit").href = `https://docs.google.com/spreadsheets/d/${SHEET}/edit#gid=${TABS.song}`;
+$("#reload").onclick = load;
+// Pick up Sheet edits when someone comes back to the tab.
+document.addEventListener("visibilitychange", () => { if (!document.hidden && model && Date.now() - model.at > 60000) load(); });
+
+// Show the last copy straight away (and when the studio has no signal), then fetch the live one.
+try { const saved = JSON.parse(localStorage.getItem(CACHE)); if (saved && saved.data) show(saved.data, saved.at); } catch {}
 load();
 </script>
 </body>
