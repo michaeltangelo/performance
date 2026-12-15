@@ -889,9 +889,26 @@ const ready = () => { if (!A.el.src) A.el.src = A.blob || AUDIO.url; return A.el
 const tick = () => { A.sig = ""; paintA(); };
 function say(m) { A.msg = m; clearTimeout(A.mt); A.mt = setTimeout(() => { A.msg = ""; paintA(); }, 4000); paintA(); }
 function play() {  // call straight from a tap: iPhones refuse play() after an await
-  const p = ready().play();
-  if (p) p.catch(e => { if (e.name !== "AbortError") say("Can't play the song"); });
+  const el = ready(), p = el.play();
+  if (p) p.catch(e => { if (e.name !== "AbortError" && !A.retry) say("Can't play the song"); A.retry = false; });
+  if (A.blob && el.src === A.blob) setTimeout(() => { if (el.readyState < 1 && !el.paused) stream(); }, 2500);
 }
+// The cached copy will not play on this phone (an error, or still nothing 2.5 s after Play): stream the file instead.
+function stream() {
+  const el = A.el, on = !el.paused;
+  if (!A.blob || el.src !== A.blob) return false;
+  if (A.want == null && el.currentTime) A.want = el.currentTime;
+  A.blob = ""; A.retry = on; el.src = AUDIO.url;
+  if (on) play();
+  return true;
+}
+// Keep the screen on while the song plays: a phone that locks stops the page, and the loop with it.
+function awake() {
+  if (A.wl || A.el.paused || !navigator.wakeLock || document.visibilityState !== "visible") return;
+  const p = A.wl = navigator.wakeLock.request("screen").then(l => { l.addEventListener("release", () => { if (A.wl === p) A.wl = null; }); return l; },
+    () => { if (A.wl === p) A.wl = null; });
+}
+function doze() { const p = A.wl; A.wl = null; if (p) p.then(l => l && l.release()).catch(() => {}); }
 function seek(t) {  // moving the playhead out of a loop turns the loop off
   const el = ready();
   if (A.loop) { const w = win(A.loop); if (t < w.go - 0.05 || t >= w.t1) A.loop = null; }
@@ -1006,15 +1023,18 @@ function setupAudio() {
   P.s.addEventListener("keydown", e => { const d = { ArrowLeft: -5, ArrowRight: 5 }[e.key]; if (d) { e.preventDefault(); seek(Math.max(0, Math.min(dur(), el.currentTime + d))); } });
   ev("play", () => {
     if (!A.raf) A.raf = requestAnimationFrame(frame);
+    awake();
     if (navigator.mediaSession && !A.ms) { A.ms = 1;
       try { navigator.mediaSession.metadata = new MediaMetadata({ title: $("#title").textContent, artist: $("#sub").textContent });
         navigator.mediaSession.setActionHandler("play", play); navigator.mediaSession.setActionHandler("pause", () => el.pause()); } catch {} }
   });
   ev("loadedmetadata", () => { if (A.want != null) { el.currentTime = A.want; A.want = null; } tick(); });
   for (const n of ["pause", "seeked", "durationchange"]) ev(n, tick);
+  ev("pause", doze);
+  document.addEventListener("visibilitychange", awake);
   ev("timeupdate", wrap);
   ev("ended", () => { if (A.loop) { el.currentTime = win(A.loop).go; play(); } else el.currentTime = 0; tick(); });
-  ev("error", () => say("Can't load the song"));
+  ev("error", () => { if (!stream()) say("Can't load the song"); });
   fetchSong();
   paintA();
 }

@@ -89,9 +89,11 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
   phone must stay silent. While it plays, a tap that opens a card jumps to that stretch. Moving the playhead out of a
   looped stretch (scrub, another block) turns the loop off.
 - The file is fetched in the background into the Cache API (`performance-audio`) and played from a blob; if that fails,
-  or Play is pressed first, it streams from `url`. `play()` is called straight inside the tap handler (iPhones).
+  or Play is pressed first, it streams from `url`. A blob that will not play (an error, or nothing loaded 2.5 s after Play) falls back to streaming too (`stream()`). While the song
+  plays the page holds a screen wake lock: a phone that locks stops the page, and the loop with it. `play()` is called straight inside the tap handler (iPhones).
 - Tests only, on 127.0.0.1: `window.__audio = { url, eights }` (set before the page script) replaces `AUDIO`.
-- Test: `python3 -m http.server 8931 --bind 127.0.0.1` then `node test/audio.mjs` (needs no database; writes
+- Test: `node test/serve.mjs 8931` (a static server that answers Range requests, which python's `http.server` does
+  not, so a streamed song cannot seek there) then `node test/audio.mjs` (needs no database; writes
   `shots/click.wav`, a click track, and `shots/a-*.png`; `BROWSER=webkit` works too).
 
 ## Testing

@@ -1,6 +1,6 @@
 // End-to-end check of the audio player. It needs no database: every page is opened with ?emu=off.
 //
-//   python3 -m http.server 8931 --bind 127.0.0.1      (in the repo folder; it serves shots/click.wav too)
+//   node test/serve.mjs 8931                          (in the repo folder; python's http.server will not do: no Range requests)
 //   node test/audio.mjs                               (screenshots go to $OUT, default ./shots, prefixed a-)
 //   BROWSER=webkit node test/audio.mjs                (the closest thing here to an iPhone)
 //
@@ -41,7 +41,8 @@ const ok = (cond, what) => { console.log((cond ? "  ok   " : "  FAIL ") + what);
 const step = name => console.log("\n" + name);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const browser = await require("playwright")[process.env.BROWSER || "chromium"].launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+const KIND = process.env.BROWSER || "chromium";
+const browser = await require("playwright")[KIND].launch(KIND === "chromium" ? { args: ["--autoplay-policy=no-user-gesture-required"] } : {});
 async function phone(name, { width = 390, height = 844, audio, ctx: shared, init, route } = {}) {
   const ctx = shared || await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: width < 900, isMobile: width < 900 });
   const page = await ctx.newPage();
@@ -275,6 +276,29 @@ await sleep(260);
 await st.page.click(ap(st, "play"));
 ok(await until(st, ([a, b]) => A.el.currentTime >= a && A.el.currentTime < b && !A.el.paused, [S.t0, S.t0 + 2]) >= 0 && await st.page.evaluate(() => A.el.src.endsWith("click.wav")), "Play streams the file and starts near the stretch");
 await st.ctx.close();
+
+step("A cached copy that will not play: it streams instead");
+const fb = await phone("fallback", { audio: { url, eights }, init: () => { Object.defineProperty(window, "caches", { get: () => undefined }); } });
+await fb.page.evaluate(() => { A.el.preload = "none"; A.blob = URL.createObjectURL(new Blob(["junk"], { type: "audio/wav" })); A.el.src = A.blob; });
+await fb.page.click(cellSel(short.r.i));
+await fb.page.waitForSelector(".drop.open .ap:not([hidden])");
+await sleep(260);
+await fb.page.click(ap(fb, "play"));
+// currentTime shows the start at once, before anything plays: wait for the switch to the file and for time to move on
+ok(await until(fb, ([a, b]) => A.blob === "" && A.el.src.endsWith("click.wav") && !A.el.paused && A.el.currentTime > a + 0.2 && A.el.currentTime < b, [S.t0, S.t0 + 4], 9000) >= 0, "Play falls back to the file and plays on from the stretch's start");
+ok(!/Can't/.test(await fb.page.textContent("#ply-time")), "with no error on the bar");
+await fb.ctx.close();
+
+step("The screen stays on while it plays");
+const wk = await phone("awake", { audio: { url, eights }, init: () => {
+  window.__wl = { on: 0, off: 0 };
+  Object.defineProperty(navigator, "wakeLock", { get: () => ({ request: async () => { __wl.on++; const l = new EventTarget(); l.release = async () => { __wl.off++; l.dispatchEvent(new Event("release")); }; return l; } }) });
+} });
+await wk.page.click(".ply-go");
+ok(await until(wk, () => __wl.on === 1 && __wl.off === 0 && !A.el.paused) >= 0, "playing asks to keep the screen on");
+await wk.page.click(".ply-go");
+ok(await until(wk, () => __wl.off === 1 && A.el.paused && A.wl === null) >= 0, "pausing lets it sleep again");
+await wk.ctx.close();
 
 step("A song that is not there");
 const bad = await phone("missing", { audio: { url: "shots/nope.wav", eights }, route: undefined });
