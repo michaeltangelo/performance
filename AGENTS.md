@@ -44,6 +44,13 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
   database under `notes/<slug of the line name>` (so "Chorus 1" is `chorus-1`), not in the Sheet, so an edit
   shows on every phone at once. Admins tap it ("Add a description" when empty) to edit in place; Enter or Save
   stores it, saving it empty removes it. "Clear everything" leaves descriptions alone. With live off there are none.
+- Block notes: a block's card shows the Sheet's Music notes, or the admin's choreo note in its place, stored as
+  `notes/row-<section>` (the Section with every run of non-letters as "-", so "Chorus 1 · A2" is `row-chorus-1-a2`;
+  same `notes` rule, no deploy needed). The admin taps the note in an open card to edit it (it starts with the
+  current text); saving it empty, or unchanged from the Sheet, brings the Sheet's note back. Renaming a Section in the
+  Sheet orphans its note. With live off the Sheet's note shows.
+- Preview: the admin row's Preview pill turns the admin tools off on that phone (`admin = boss && !peek`) so the page
+  is exactly what a dancer sees, locks included; only "Back to admin" stays in the row. Not remembered on reload.
 - Timer bar (sticky at the top): the admin has +1 min and End, which sets the end to now so every phone shows
   "Time's up" and buzzes; once it is up the button is Clear. The admin's message (Timer dropdown, "Message to
   everyone") shows in the same bar, under the countdown or on its own, until the admin removes it with its ×. A

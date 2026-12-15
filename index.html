@@ -120,6 +120,11 @@
   .card .t { font-size: 13px; color: var(--muted); }
   .meta { font-size: 13px; color: var(--muted); margin-top: 2px; }
   .note { margin: 11px 0 0; font-size: 14px; color: var(--muted); }
+  .cn:empty { display: none; }
+  .cn .d-btn { color: var(--muted); font-size: 14px; margin-top: 9px; }
+  .cn .d-edit { margin-top: 11px; }
+  /* admin: the dancers' view instead of the admin tools */
+  #admin.peek .tools > :not(#peek) { display: none; }
 
   /* join / leave, and the admin's name chips and add-a-name field */
   .act { margin-top: 12px; }
@@ -312,6 +317,7 @@
       <button type="button" class="pill" data-tool="timer" aria-expanded="false">Timer</button>
       <button type="button" class="pill" data-tool="people" aria-expanded="false">People <b id="n-on"></b></button>
       <button type="button" class="pill" id="lock" aria-pressed="false">Lock</button>
+      <button type="button" class="pill" id="peek" aria-pressed="false">Preview</button>
     </div>
     <div class="drop" id="tool-timer" aria-hidden="true"><div><div class="card">
       <div class="quick">
@@ -524,7 +530,9 @@ const live = { ok: false, loaded: false, fail: false, people: {}, claims: {}, no
 let fb = null;      // the database SDK, once it has loaded
 let conn = null;    // this phone's presence entry under people/<me>/conns
 let me = null;      // { id, name } once a name is entered
-let admin = false;
+let admin = false;  // the admin tools are on: boss, and not previewing
+let boss = false;   // this phone has the admin code
+let peek = false;   // the admin is previewing the page as a dancer sees it
 let tool = null;    // open admin dropdown: "timer" or "people"
 let armed = null;   // a destructive button waiting for its second tap
 let pending = null; // group to join once a name is entered
@@ -655,7 +663,7 @@ function show(data, at) {
       <div class="desc"></div>
       <div class="bar">${l.phrases.map(p => `<div class="phrase" style="--w:${p.total}">${p.rows.map(block).join("")}</div>`).join("")}${
         l.total < model.widest ? `<span class="spacer" style="--w:${model.widest - l.total}"></span>` : ""}</div>
-      <div class="drop" aria-hidden="true"><div><div class="card">${SLOTS}</div></div></div>
+      <div class="drop" aria-hidden="true"><div><div class="card">${SLOTS}<div class="cn"></div></div></div></div>
     </div>`).join("");
 
   const cast = model.cast.map(g => {
@@ -755,11 +763,24 @@ function desc(l) {
 }
 function saveDesc(f) {
   if (!fb || !live.ok) return;
-  const text = f.d.value.replace(/\s+/g, " ").trim().slice(0, MAXDESC);
+  let text = f.d.value.replace(/\s+/g, " ").trim().slice(0, MAXDESC);
+  if (text === (f.dataset.base || "")) text = "";  // a block's note set back to the Sheet's: drop the override
   send("notes/" + f.dataset.id, text || null);
   live.notes = { ...live.notes, [f.dataset.id]: text || undefined };  // show it now; the database echo follows
   editing = null;
   apply();
+}
+// A block's note: the Sheet's music note, or the admin's choreo note in its place (notes/row-<section>, live on every phone).
+// Saving it empty, or unchanged from the Sheet, brings the Sheet's note back.
+const rowKey = r => ("row-" + r.Section.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")).slice(0, 60);
+function note(r) {
+  const id = rowKey(r), base = r["Music notes"] || "", text = (LIVE && live.notes[id]) || base;
+  if (!LIVE || !admin) return text ? `<p class="note">${esc(text)}</p>` : "";
+  if (editing && editing.id === id) return `<form class="d-edit" data-id="${esc(id)}" data-base="${esc(base)}">
+      <textarea class="in" name="d" rows="3" maxlength="${MAXDESC}" placeholder="What the dancers do here" aria-label="Note for ${esc(r.Section)}" enterkeyhint="done">${esc(editing.text)}</textarea>
+      <div class="row"><button type="button" class="pill" data-dcancel>Cancel</button><button type="submit" class="pill go-sm">Save</button></div>
+    </form>`;
+  return `<button type="button" class="d-btn${text ? "" : " empty"}" data-desc="${esc(id)}" data-base="${esc(base)}" aria-label="Edit the note for ${esc(r.Section)}">${text ? esc(text) : "Add a note"}${PENCIL}</button>`;
 }
 function fill(box, top, mode, list, end) {
   put(box.children[0], top + chips(mode, list));
@@ -789,7 +810,7 @@ function apply() {
   $$(".line").forEach(el => {
     const r = cell != null && model.rows[cell].line === +el.dataset.l ? model.rows[cell] : null;
     const drop = $(".drop", el);
-    if (r) fill($(".card", drop), card(r, of(r.Mode)), r.Mode, of(r.Mode), r["Music notes"] ? `<p class="note">${esc(r["Music notes"])}</p>` : "");
+    if (r) { fill($(".card", drop), card(r, of(r.Mode)), r.Mode, of(r.Mode), ""); put($(".cn", drop), note(r)); }
     toggle(drop, !!r);
     if (r && A.el) apRow($(".card", drop), r);
     put($(".desc", el), desc(model.lines[+el.dataset.l]));
@@ -812,10 +833,12 @@ $("#main").addEventListener("click", e => {
   const d = e.target.closest("[data-desc]"), ab = e.target.closest("[data-ap]");
   if (ab) return audioAct(ab);
   if (d) {
-    editing = { id: d.dataset.desc, text: live.notes[d.dataset.desc] || "" };
+    editing = { id: d.dataset.desc, text: live.notes[d.dataset.desc] || d.dataset.base || "" };
     apply();
     const t = $(`.d-edit[data-id="${CSS.escape(editing.id)}"] textarea`);
     if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+    const box = t && t.closest(".drop > div");
+    if (box) box.scrollTop = 0;  // focusing inside a card that is still opening scrolls its clipped box: keep the card's top in view
     return;
   }
   if (e.target.closest("[data-dcancel]")) { editing = null; return apply(); }
@@ -824,6 +847,7 @@ $("#main").addEventListener("click", e => {
   if (c) {
     const i = +c.dataset.i;
     cell = cell === i ? null : i;
+    if (editing && editing.id.startsWith("row-")) editing = null;
     hi = cell == null || c.dataset.mode === ALL ? null : c.dataset.mode;
     if (cell === i && A.el && !A.el.paused) { if (tapJump(i)) { A.fol = A.had = true; follow(); } else A.fol = false; }  // music playing: jump there and follow again; paused: stay silent
   } else if (g) {
@@ -1219,8 +1243,11 @@ function paint() {
     $("#me-name").textContent = me ? (live.people[me.id] || {}).name || me.name : "Add name";
     put($("#me-av"), me ? face({ name: me.name, avatar: (live.people[me.id] || {}).avatar || me.avatar }, 26) : PERSON);
     $("#net").textContent = live.fail || (!live.ok && Date.now() - lost > 4000) ? "Names offline" : "";
-    $("#admin").hidden = !admin;
-    if (admin) {
+    $("#admin").hidden = !boss;
+    $("#admin").classList.toggle("peek", peek);
+    $("#peek").setAttribute("aria-pressed", String(peek));
+    $("#peek").textContent = peek ? "Back to admin" : "Preview";
+    if (boss) {
       const rows = folks();
       $("#n-on").textContent = rows.filter(p => p.on).length || "";
       $$("[data-tool]").forEach(b => {
@@ -1246,7 +1273,8 @@ function paint() {
 $("#admin").addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) return;
-  if (b.dataset.tool) { tool = tool === b.dataset.tool ? null : b.dataset.tool; paint(); }
+  if (b.id === "peek") { peek = !peek; admin = boss && !peek; tool = armed = editing = null; paint(); }
+  else if (b.dataset.tool) { tool = tool === b.dataset.tool ? null : b.dataset.tool; paint(); }
   else if (b.id === "lock") send("locked", !live.locked);
   else if (b.dataset.min) { startTimer(+b.dataset.min); tool = null; paint(); }
   else if (b.dataset.kick) arm("kick:" + b.dataset.kick, () => kick(b.dataset.kick));
@@ -1354,8 +1382,9 @@ async function unlock() {
     const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
     ok = EMU ? code === "emu" : [...new Uint8Array(hash)].map(x => x.toString(16).padStart(2, "0")).join("") === ADMIN_HASH;
   } catch {}
-  if (ok) { admin = true; store.set("admin", code); }
-  else if (!m) { admin = false; store.set("admin", null); }
+  if (ok) { boss = true; store.set("admin", code); }
+  else if (!m) { boss = false; store.set("admin", null); }
+  admin = boss && !peek;
   paint();
 }
 addEventListener("hashchange", unlock);
