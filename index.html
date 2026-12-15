@@ -31,11 +31,12 @@
 
   /* header */
   .top { display: flex; justify-content: flex-end; margin: -14px 0 8px; }
-  #me { position: relative; display: flex; align-items: center; gap: 6px; height: 32px; max-width: 75%; padding: 0 12px 0 9px;
+  #me { position: relative; display: flex; align-items: center; gap: 7px; height: 34px; max-width: 75%; padding: 0 13px 0 5px;
     border-radius: 999px; background: var(--panel); border: 1px solid #32323b; font-size: 13px; font-weight: 600; }
   #me::after { content: ""; position: absolute; inset: -5px; }
-  #me .ico { color: var(--muted); }
-  #me span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #me .ico { color: var(--muted); margin: 0 2px 0 4px; }
+  #me-av { display: flex; }
+  #me-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   h1 { font-size: clamp(1.7rem, 7.6vw, 2.6rem); line-height: 1.08; letter-spacing: -0.03em; font-weight: 700; margin: 0; text-wrap: balance; }
   h1 span { display: block; margin-top: 8px; font-size: max(0.5em, 1.05rem); line-height: 1.3; letter-spacing: -0.01em; font-weight: 500; color: #c4c4ce; }
   h2 { font-size: 1.15rem; line-height: 1.2; letter-spacing: -0.01em; font-weight: 650; margin: 0; }
@@ -108,9 +109,10 @@
   .act button:disabled { opacity: 0.4; cursor: default; }
   .locked { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .chip { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px 0 13px; border-radius: 999px;
+  .chip { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 10px 0 6px; border-radius: 999px;
     background: var(--cell); color: var(--ink); font-size: 13px; font-weight: 600; }
   .chip .ico { color: var(--muted); }
+  span.chip { padding-right: 13px; }
   .add, .row { display: flex; gap: 8px; margin-top: 10px; }
   .in { flex: 1; min-width: 0; height: 44px; padding: 0 15px; border-radius: 999px; border: 1px solid #32323b; background: var(--bg);
     color: var(--ink); font: inherit; font-size: 16px; }
@@ -125,6 +127,7 @@
   .g-head { display: block; width: 100%; text-align: left; padding: 13px 0 12px; }
   .g-row { display: flex; align-items: flex-start; gap: 10px; }
   .g-name { font-weight: 600; margin-right: auto; }
+  .g-row .stack { margin-top: 0; }
   .group.mine .dot { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
   .g-row .t { font-size: 13px; line-height: 22px; color: var(--muted); }
   .chev { width: 14px; height: 14px; flex: none; color: var(--faint); transition: transform 0.2s; }
@@ -149,6 +152,7 @@
   .p-row + .p-row { border-top: 1px solid var(--line); }
   .pres { width: 8px; height: 8px; border-radius: 50%; background: #5fdc8c; flex: none; }
   .off .pres { background: none; box-shadow: inset 0 0 0 1.5px var(--faint); }
+  .p-row .av { --s: 28px; }
   .p-name { margin-right: auto; font-weight: 600; overflow-wrap: anywhere; }
   .off .p-name { color: var(--muted); }
   .p-in { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 7px; font-size: 12px; font-weight: 700; }
@@ -157,15 +161,40 @@
   .danger { display: block; width: 100%; height: 44px; margin-top: 10px; border-radius: 999px; border: 1px solid #4b2a2f; color: #ff8585; font-size: 14px; font-weight: 600; }
   .danger.armed { background: #ff7a7a; border-color: #ff7a7a; color: #111114; }
 
-  /* name prompt */
-  dialog { margin: 16vh auto auto; width: min(360px, calc(100% - 32px)); padding: 22px 20px 12px; border: 0; border-radius: 18px;
-    background: var(--panel); color: var(--ink); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6); }
-  dialog::backdrop { background: rgba(6, 6, 8, 0.74); }
-  dialog h2 { font-size: 1.3rem; }
-  dialog .in { display: block; width: 100%; height: 50px; margin-top: 16px; border-radius: 12px; font-size: 17px; }
+  /* avatars: the picture beside a name, or an initial for a name an admin typed in */
+  .av { display: block; flex: none; width: var(--s, 24px); height: var(--s, 24px); border-radius: 50%; }
+  .av.init { display: grid; place-items: center; background: #34343e; color: #c4c4ce; font-size: calc(var(--s) * 0.44); font-weight: 700; line-height: 1; }
+  .stack { display: flex; align-items: center; height: 22px; margin-top: 0; }
+  .stack .av { box-shadow: 0 0 0 2px var(--bg); }
+  .stack .av + .av, .stack .more-n { margin-left: -6px; }
+  .stack .more-n { position: relative; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px;
+    background: var(--cell); box-shadow: 0 0 0 2px var(--bg); font-size: 11px; font-weight: 700; color: var(--muted); }
+  .stack:empty { display: none; }
+
+  /* join flow: a card with three steps (hello + name, avatar, you're in) */
+  dialog { margin: max(5vh, 14px) auto auto; width: min(380px, calc(100% - 24px)); max-height: calc(100dvh - 28px); overflow: auto; padding: 22px 20px 12px;
+    border: 1px solid #2a2a33; border-radius: 22px; background: var(--panel); color: var(--ink); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6); }
+  dialog::backdrop { background: rgba(6, 6, 8, 0.78); }
+  dialog h2 { font-size: 1.45rem; line-height: 1.15; letter-spacing: -0.02em; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+  .j-sub { margin: 6px 0 0; text-align: center; font-size: 14px; color: var(--muted); text-wrap: balance; overflow-wrap: anywhere; }
+  .j-q { display: block; margin: 18px 0 0; font-size: 12px; font-weight: 600; letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted); }
+  dialog .in { display: block; width: 100%; height: 56px; margin-top: 8px; border-radius: 16px; font-size: 20px; font-weight: 600; }
   dialog .in[aria-invalid="true"] { border-color: #ff7a7a; }
-  .go { display: block; width: 100%; height: 50px; margin-top: 10px; border-radius: 999px; background: var(--ink); color: #111114; font-weight: 700; }
+  .go { display: block; width: 100%; height: 52px; margin-top: 12px; border-radius: 999px; background: var(--ink); color: #111114; font-size: 16px; font-weight: 700; }
   .quiet { display: block; width: 100%; height: 46px; margin-top: 2px; font-size: 14px; color: var(--muted); }
+  .parade { display: flex; justify-content: center; margin: 0 0 14px; padding-top: 12px; }
+  .parade .av { --s: 52px; margin: 0 -3px; box-shadow: 0 0 0 3px var(--panel); animation: hop 1.7s ease-in-out infinite; animation-delay: calc(var(--i) * 0.16s); }
+  @keyframes hop { 0%, 55%, 100% { transform: none; } 25% { transform: translateY(-10px) rotate(-4deg); } 40% { transform: translateY(0) rotate(2deg); } }
+  .picks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 6px; margin: 14px 0 2px; }
+  .pick { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 7px 0 6px; border-radius: 16px; font-size: 11px; font-weight: 600; color: var(--muted); }
+  .pick .av { --s: auto; width: min(100%, 60px); height: auto; aspect-ratio: 1; transition: transform 0.15s; }
+  .pick[aria-checked="true"] { color: var(--ink); background: var(--cell); }
+  .pick[aria-checked="true"] .av { box-shadow: 0 0 0 2px var(--cell), 0 0 0 4px var(--ink); }
+  @media (hover: hover) { .pick:hover .av { transform: scale(1.05); } }
+  .j-done { display: flex; flex-direction: column; align-items: center; padding-top: 6px; }
+  .j-done .av { --s: 124px; margin: 8px 0 16px; animation: pop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
+  @keyframes pop { from { transform: scale(0.3) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  .j-done .go { margin-top: 20px; }
 
   /* footer */
   footer { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 44px; font-size: 12px; color: var(--faint); }
@@ -208,8 +237,7 @@
   <header>
     <div class="top" hidden>
       <button type="button" id="me" aria-label="Your name">
-        <svg class="ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="5" r="3"/><path d="M2.5 14.5a5.5 5.5 0 0 1 11 0z"/></svg>
-        <span id="me-name"></span>
+        <span id="me-av"></span><span id="me-name"></span>
       </button>
     </div>
     <h1>Malaysia Performance Session <span>w/ Michael &amp; Natasha</span></h1>
@@ -255,14 +283,31 @@
     <a id="edit" target="_blank" rel="noopener">Edit sheet</a>
   </footer>
 </div>
-<dialog id="ask" aria-labelledby="ask-h">
-  <form id="ask-form" novalidate>
-    <h2 id="ask-h">Your name</h2>
-    <input class="in" id="ask-in" type="text" maxlength="30" placeholder="First name" aria-labelledby="ask-h"
-      autocomplete="given-name" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done">
-    <button type="submit" class="go" id="ask-go">Continue</button>
-    <button type="button" class="quiet" id="ask-skip">Just looking</button>
-  </form>
+<dialog id="join" aria-label="Join the session">
+  <div data-step="hello">
+    <div class="parade" id="j-parade" aria-hidden="true"></div>
+    <h2 id="j-h">Hey, welcome!</h2>
+    <p class="j-sub" id="j-sub"></p>
+    <form id="j-name" novalidate>
+      <label class="j-q" for="j-in">What's your name?</label>
+      <input class="in" id="j-in" type="text" maxlength="30" placeholder="First name"
+        autocomplete="given-name" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next">
+      <button type="submit" class="go" id="j-next">Next</button>
+      <button type="button" class="quiet" id="j-skip">Just looking</button>
+    </form>
+  </div>
+  <div data-step="avatar" hidden>
+    <h2 id="j-ah"></h2>
+    <p class="j-sub" id="j-asub"></p>
+    <div class="picks" id="j-picks" role="radiogroup" aria-labelledby="j-ah"></div>
+    <button type="button" class="go" id="j-go">Surprise me</button>
+    <button type="button" class="quiet" id="j-back">Change name</button>
+  </div>
+  <div data-step="done" class="j-done" hidden>
+    <div id="j-me"></div>
+    <h2 id="j-dh"></h2>
+    <button type="button" class="go" id="j-close">Let's go</button>
+  </div>
 </dialog>
 <script>
 const SHEET = "162fS3hsohyPt1Qb9MrWmUradRM1ajrmilIxuLAW20a4";
@@ -304,6 +349,81 @@ const store = {
   set(k, v) { try { v == null ? localStorage.removeItem("performance:" + k) : localStorage.setItem("performance:" + k, v); } catch {} },
 };
 
+// Avatars for the join flow. Each: id (stored in the database), name, bg, body (SVG inside a 64x64 viewBox).
+const E = (x, y) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#1d1d22"/><circle cx="${x + .9}" cy="${y - .9}" r=".9" fill="#fff"/>`;
+const EYES = (y = 34, d = 7) => E(32 - d, y) + E(32 + d, y);
+const BLUSH = (y = 40, d = 11) => `<circle cx="${32 - d}" cy="${y}" r="3" fill="#ff8fab" opacity=".55"/><circle cx="${32 + d}" cy="${y}" r="3" fill="#ff8fab" opacity=".55"/>`;
+const SMILE = (y = 41) => `<path d="M29 ${y} q3 3.2 6 0" stroke="#1d1d22" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+const AVATARS = [
+  { id: 'cat', name: 'Cat', bg: '#ff7a59', body:
+    `<path d="M15 30 L18 10 L30 21Z M49 30 L46 10 L34 21Z" fill="#ffd9a8"/><path d="M19 24 L20 15 L26 20Z M45 24 L44 15 L38 20Z" fill="#ffb3c4"/>
+     <ellipse cx="32" cy="37" rx="18" ry="15.5" fill="#ffd9a8"/>${EYES(35)}${BLUSH(41, 11)}
+     <path d="M30.3 39.5 h3.4 l-1.7 2.2z" fill="#ff7aa2"/><path d="M32 41.7 q-1.8 2.6 -3.8 .9 M32 41.7 q1.8 2.6 3.8 .9" stroke="#1d1d22" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+     <path d="M12 38 h8 M12.5 42 l7.5 -1.5 M52 38 h-8 M51.5 42 l-7.5 -1.5" stroke="#b08968" stroke-width="1" stroke-linecap="round"/>` },
+  { id: 'dog', name: 'Pup', bg: '#ffc93c', body:
+    `<ellipse cx="32" cy="35" rx="17" ry="16" fill="#e8b98a"/>
+     <path d="M16 22 q-7 3 -5 18 q2 5 7 1 q2 -10 3 -17z M48 22 q7 3 5 18 q-2 5 -7 1 q-2 -10 -3 -17z" fill="#8d5a3b"/>
+     <ellipse cx="32" cy="42" rx="8.5" ry="6.5" fill="#fff4e6"/>${EYES(32)}
+     <ellipse cx="32" cy="39" rx="3" ry="2.2" fill="#1d1d22"/>${SMILE(42.5)}
+     <path d="M30 45 q2 4 4 0z" fill="#ff7aa2"/>` },
+  { id: 'bunny', name: 'Bunny', bg: '#c084fc', body:
+    `<ellipse cx="24" cy="16" rx="5" ry="13" fill="#fff"/><ellipse cx="40" cy="16" rx="5" ry="13" fill="#fff"/>
+     <ellipse cx="24" cy="17" rx="2.4" ry="9" fill="#ffb3c4"/><ellipse cx="40" cy="17" rx="2.4" ry="9" fill="#ffb3c4"/>
+     <ellipse cx="32" cy="39" rx="16" ry="14.5" fill="#fff"/>${EYES(37, 6.5)}${BLUSH(43, 10)}
+     <ellipse cx="32" cy="41.5" rx="1.8" ry="1.3" fill="#ff7aa2"/><path d="M32 42.8 q-1.6 2.2 -3.4 .8 M32 42.8 q1.6 2.2 3.4 .8" stroke="#1d1d22" stroke-width="1.2" fill="none" stroke-linecap="round"/>` },
+  { id: 'bear', name: 'Bear', bg: '#4fd1c5', body:
+    `<circle cx="17" cy="21" r="7" fill="#a0673f"/><circle cx="47" cy="21" r="7" fill="#a0673f"/><circle cx="17" cy="21" r="3.5" fill="#e3a77a"/><circle cx="47" cy="21" r="3.5" fill="#e3a77a"/>
+     <circle cx="32" cy="36" r="17" fill="#a0673f"/>${EYES(32)}
+     <ellipse cx="32" cy="41" rx="7.5" ry="6" fill="#e3c09a"/><ellipse cx="32" cy="38.8" rx="2.8" ry="2" fill="#1d1d22"/>${SMILE(41.5)}` },
+  { id: 'panda', name: 'Panda', bg: '#7ee081', body:
+    `<circle cx="17" cy="21" r="7" fill="#1d1d22"/><circle cx="47" cy="21" r="7" fill="#1d1d22"/>
+     <circle cx="32" cy="36" r="17" fill="#fff"/>
+     <ellipse cx="24.5" cy="34" rx="5" ry="6" transform="rotate(-25 24.5 34)" fill="#1d1d22"/><ellipse cx="39.5" cy="34" rx="5" ry="6" transform="rotate(25 39.5 34)" fill="#1d1d22"/>
+     <circle cx="25" cy="33.5" r="1.8" fill="#fff"/><circle cx="39" cy="33.5" r="1.8" fill="#fff"/>${BLUSH(42, 12)}
+     <ellipse cx="32" cy="40" rx="2.6" ry="1.8" fill="#1d1d22"/>${SMILE(42)}` },
+  { id: 'fox', name: 'Fox', bg: '#60a5fa', body:
+    `<path d="M14 30 L16 9 L29 20Z M50 30 L48 9 L35 20Z" fill="#ff8a3d"/><path d="M18 24 L19 14 L25 20Z M46 24 L45 14 L39 20Z" fill="#3b2418"/>
+     <path d="M14 30 q0 -12 18 -12 q18 0 18 12 q0 8 -18 22 q-18 -14 -18 -22z" fill="#ff8a3d"/>
+     <path d="M14 30 q8 0 12 8 q3 6 6 14 q-18 -14 -18 -22z M50 30 q-8 0 -12 8 q-3 6 -6 14 q18 -14 18 -22z" fill="#fff4e6"/>
+     ${EYES(32, 8)}<ellipse cx="32" cy="47.5" rx="2.4" ry="1.8" fill="#1d1d22"/>` },
+  { id: 'frog', name: 'Frog', bg: '#f472b6', body:
+    `<circle cx="21" cy="22" r="8" fill="#6ccf6a"/><circle cx="43" cy="22" r="8" fill="#6ccf6a"/>
+     <ellipse cx="32" cy="38" rx="20" ry="14" fill="#6ccf6a"/>
+     <circle cx="21" cy="22" r="5" fill="#fff"/><circle cx="43" cy="22" r="5" fill="#fff"/>${E(21, 22.5)}${E(43, 22.5)}${BLUSH(40, 13)}
+     <path d="M22 40 q10 9 20 0" stroke="#1d1d22" stroke-width="1.8" fill="none" stroke-linecap="round"/>` },
+  { id: 'penguin', name: 'Penguin', bg: '#fbbf24', body:
+    `<circle cx="32" cy="35" r="18" fill="#2b2d42"/>
+     <path d="M32 26 q-4 -6 -10 -3 q-6 3 -4 13 q2 10 14 13 q12 -3 14 -13 q2 -10 -4 -13 q-6 -3 -10 3z" fill="#fff"/>
+     ${EYES(33, 6)}${BLUSH(39, 10)}<path d="M28.5 37.5 h7 l-3.5 4z" fill="#ffa62b"/>` },
+  { id: 'owl', name: 'Owl', bg: '#38bdf8', body:
+    `<path d="M15 22 L20 12 L26 19Z M49 22 L44 12 L38 19Z" fill="#8d6748"/>
+     <ellipse cx="32" cy="36" rx="18" ry="17" fill="#8d6748"/><ellipse cx="32" cy="42" rx="11" ry="9" fill="#d9b99b"/>
+     <circle cx="24" cy="31" r="7" fill="#fff4e6"/><circle cx="40" cy="31" r="7" fill="#fff4e6"/>
+     <circle cx="24" cy="31" r="3.4" fill="#1d1d22"/><circle cx="40" cy="31" r="3.4" fill="#1d1d22"/><circle cx="25.2" cy="29.8" r="1.1" fill="#fff"/><circle cx="41.2" cy="29.8" r="1.1" fill="#fff"/>
+     <path d="M29.5 36 h5 l-2.5 4.5z" fill="#ffa62b"/>` },
+  { id: 'koala', name: 'Koala', bg: '#a78bfa', body:
+    `<circle cx="15" cy="27" r="9" fill="#9aa3ad"/><circle cx="49" cy="27" r="9" fill="#9aa3ad"/><circle cx="15" cy="27" r="5" fill="#f2d4dc"/><circle cx="49" cy="27" r="5" fill="#f2d4dc"/>
+     <ellipse cx="32" cy="37" rx="16" ry="15" fill="#b8c0c8"/>${EYES(34, 7.5)}${BLUSH(42, 11)}
+     <ellipse cx="32" cy="39" rx="4" ry="5" fill="#3a3a44"/>` },
+  { id: 'tiger', name: 'Tiger', bg: '#34d399', body:
+    `<circle cx="18" cy="21" r="6.5" fill="#ff9933"/><circle cx="46" cy="21" r="6.5" fill="#ff9933"/><circle cx="18" cy="21" r="3" fill="#fff4e6"/><circle cx="46" cy="21" r="3" fill="#fff4e6"/>
+     <ellipse cx="32" cy="36" rx="18" ry="16.5" fill="#ff9933"/>
+     <path d="M32 20 v6 M27 21 l1.5 4.5 M37 21 l-1.5 4.5 M14.5 33 h5 M15 38 l4.5 -1 M49.5 33 h-5 M49 38 l-4.5 -1" stroke="#2b1d14" stroke-width="2" stroke-linecap="round"/>
+     <ellipse cx="32" cy="42" rx="9" ry="7" fill="#fff4e6"/>${EYES(33, 7.5)}
+     <path d="M29.8 39 h4.4 l-2.2 2.6z" fill="#ff7aa2"/><path d="M32 41.6 q-1.8 2.6 -3.8 .9 M32 41.6 q1.8 2.6 3.8 .9" stroke="#1d1d22" stroke-width="1.3" fill="none" stroke-linecap="round"/>` },
+  { id: 'chick', name: 'Chick', bg: '#f87171', body:
+    `<path d="M30 19 q1 -7 5 -6 q-3 2 -2 6z M33 19 q3 -6 7 -4 q-4 1 -4 5z" fill="#ffd23f"/>
+     <circle cx="32" cy="37" r="17" fill="#ffd23f"/>${EYES(34, 7)}${BLUSH(40, 11)}
+     <path d="M28.5 38 l3.5 -2 l3.5 2 l-3.5 3z" fill="#ff8a3d"/>` },
+];
+const AV = new Map(AVATARS.map(a => [a.id, a]));
+const avatarSvg = (a, s, extra = "") => `<svg class="av" data-av="${a.id}" viewBox="0 0 64 64" aria-hidden="true" style="--s:${s}px${extra}"><circle cx="32" cy="32" r="32" fill="${a.bg}"/><g>${a.body}</g></svg>`;
+// A person's picture; a name an admin typed in has none, so it gets a gray circle with the initial.
+const face = (p, s = 24) => AV.has(p.avatar) ? avatarSvg(AV.get(p.avatar), s)
+  : `<span class="av init" style="--s:${s}px" aria-hidden="true">${esc([...(p.name || "?")][0].toUpperCase())}</span>`;
+const PERSON = svg("ico", '<circle cx="8" cy="5" r="3" fill="currentColor"/><path d="M2.5 14.5a5.5 5.5 0 0 1 11 0z" fill="currentColor"/>');
+const stack = list => list.slice(0, 3).map(p => face(p, 22)).join("") + (list.length > 3 ? `<span class="more-n">+${list.length - 3}</span>` : "");
+
 // A typed name, tidied for display, and its id: same name on another phone is the same person.
 const tidy = s => String(s || "").normalize("NFKC").replace(/\s+/g, " ").trim().slice(0, 30).trim();
 const slug = s => tidy(s).toLowerCase().replace(/[.$#\[\]\/\u0000-\u001f\u007f]/g, "").trim().replace(/ /g, "-");
@@ -334,7 +454,8 @@ function roster(mode) {
   if (!LIVE) return people((model.castBy[mode] || {}).Dancers).map(name => ({ id: name, name }));
   const c = live.claims[slug(mode)] || {};
   return Object.keys(c).sort((a, b) => c[a] - c[b] || (a < b ? -1 : 1))
-    .map(id => ({ id, name: (live.people[id] || {}).name || id, me: !!me && id === me.id }));
+    .map(id => { const p = live.people[id] || {}, mine = !!me && id === me.id;
+      return { id, name: p.name || id, avatar: p.avatar || (mine ? me.avatar : undefined), me: mine }; });
 }
 const namesHTML = list => joinNames(list.map(p => p.me ? `<u>${esc(p.name)}</u>` : esc(p.name))).replace(" & ", " &amp; ");
 // What a block can say, longest first; fit() keeps the first one that fits the block.
@@ -442,6 +563,7 @@ function show(data, at) {
   const [title, ...artist] = (model.intro[0] || "").split("·");
   $("#title").textContent = title.trim();
   $("#sub").textContent = artist.join("·").trim();
+  greet();
   const bpm = /(\d+)\s*BPM/i.exec(model.intro[1] || "");
   const last = model.rows[model.rows.length - 1];
   $("#stats").textContent = [bpm && bpm[1] + " BPM", last && last.End].filter(Boolean).join(" · ");
@@ -462,7 +584,7 @@ function show(data, at) {
     const segs = spans.map(([s, e]) => `<i style="left:${(s / model.length * 100).toFixed(2)}%;width:${((e - s) / model.length * 100).toFixed(2)}%"></i>`).join("");
     return `<div class="group" data-mode="${esc(g.Group)}" style="--c:${colorFor(g.Group)}">
       <button type="button" class="g-head" aria-expanded="false">
-        <span class="g-row"><i class="dot"></i><span class="g-name"></span><span class="t">${esc(g.Time)}</span>${CHEV}</span>
+        <span class="g-row"><i class="dot"></i><span class="g-name"></span><span class="stack g-stack"></span><span class="t">${esc(g.Time)}</span>${CHEV}</span>
         <span class="track">${segs}</span>
       </button>
       <div class="drop" aria-hidden="true"><div><div class="g-more">${SLOTS}</div></div></div>
@@ -505,9 +627,10 @@ function block(r) {
 
 function card(r, list) {
   const all = r.Mode === ALL;
-  const meta = [list.length && r.Mode, r.phrase, r.extra, r.Counts && r.Counts + " counts"].filter(Boolean).map(esc).join(" · ");
+  const crewed = LIVE && list.length;  // live: the names are chips below, with their pictures
+  const meta = [list.length && !crewed && r.Mode, r.phrase, r.extra, r.Counts && r.Counts + " counts"].filter(Boolean).map(esc).join(" · ");
   return `<div class="card-top">
-      <span class="who"><i class="dot"${all ? "" : ` style="--c:${colorFor(r.Mode)}"`}></i><span>${list.length ? namesHTML(list) : esc(r.Mode)}${all ? " <small>everyone</small>" : ""}</span></span>
+      <span class="who"><i class="dot"${all ? "" : ` style="--c:${colorFor(r.Mode)}"`}></i><span>${list.length && !crewed ? namesHTML(list) : esc(r.Mode)}${all ? " <small>everyone</small>" : ""}</span></span>
       <span class="t">${esc(r.Start)}–${esc(r.End)}</span>
     </div>
     ${meta ? `<div class="meta">${meta}</div>` : ""}`;
@@ -516,10 +639,12 @@ function more(g, list) {
   const where = [list.length && g.Group, g["Dances in"], g.Counts && g.Counts + " counts"].filter(Boolean).map(esc).join(" · ");
   return where + (g.Notes ? `<p>${esc(g.Notes)}</p>` : "");
 }
-// Admin only: each name as a chip that removes it, and a field to add someone who has no phone.
+// Live: each name as a chip with its picture; for the admin a chip removes the name. Below it, a field to add someone who has no phone.
 function chips(mode, list) {
-  return LIVE && admin && list.length ? `<div class="chips">${list.map(p =>
-    `<button type="button" class="chip" data-rm="${esc(p.id)}" data-mode="${esc(mode)}" aria-label="Remove ${esc(p.name)}">${esc(p.name)}${CROSS}</button>`).join("")}</div>` : "";
+  if (!LIVE || !list.length) return "";
+  return `<div class="chips">${list.map(p => admin
+    ? `<button type="button" class="chip" data-rm="${esc(p.id)}" data-mode="${esc(mode)}" aria-label="Remove ${esc(p.name)}">${face(p)}${esc(p.name)}${CROSS}</button>`
+    : `<span class="chip">${face(p)}${p.me ? `<u>${esc(p.name)}</u>` : esc(p.name)}</span>`).join("")}</div>`;
 }
 function adder(mode) {
   return LIVE && admin && mode !== ALL ? `<form class="add" data-mode="${esc(mode)}">
@@ -566,6 +691,7 @@ function apply() {
   $$(".group").forEach(el => {
     const mode = el.dataset.mode, on = mode === group, list = of(mode);
     put($(".g-name", el), list.length ? namesHTML(list) : esc(mode));
+    put($(".g-stack", el), LIVE ? stack(list) : "");
     el.classList.toggle("mine", list.some(p => p.me));
     fill($(".g-more", el), more(model.castBy[mode], list), mode, list, "");
     $(".g-head", el).setAttribute("aria-expanded", String(on));
@@ -618,7 +744,9 @@ async function connect() {
       const v = s.val() || {};
       Object.assign(live, { loaded: true, people: v.people || {}, claims: v.claims || {}, timer: v.timer || null, locked: v.locked === true });
       store.set("live", JSON.stringify({ claims: live.claims,
-        people: Object.fromEntries(Object.entries(live.people).map(([id, p]) => [id, { name: p.name }])) }));
+        people: Object.fromEntries(Object.entries(live.people).map(([id, p]) => [id, { name: p.name, avatar: p.avatar }])) }));
+      const mine = me && live.people[me.id];
+      if (mine && mine.avatar && mine.avatar !== me.avatar) { me.avatar = mine.avatar; store.set("avatar", mine.avatar); }  // changed on another phone
       enter(); paint();
     }, () => { live.fail = true; paint(); });
   } catch { live.fail = true; paint(); }
@@ -632,19 +760,23 @@ function enter() {
   if (conn && (mine.conns || {})[conn.key]) return;
   conn = fb.push(fb.at(`people/${me.id}/conns`));
   fb.onDisconnect(conn).remove();
-  patch({ [`people/${me.id}/name`]: mine.name || me.name, [`people/${me.id}/conns/${conn.key}`]: true });
+  const up = { [`people/${me.id}/name`]: mine.name || me.name, [`people/${me.id}/conns/${conn.key}`]: true };
+  if (me.avatar && !mine.avatar) up[`people/${me.id}/avatar`] = me.avatar;
+  patch(up);
 }
 
-function setName(raw) {
+function setName(raw, avatar) {
   const typed = tidy(raw), id = slug(typed);
   if (!id) return false;
   const old = me;
   // A name someone already uses keeps its spelling; retyping your own name is how you fix its capitals.
   const name = old && old.id === id ? typed : (live.people[id] || {}).name || typed;
-  me = { id, name };
+  me = { id, name, avatar: avatar || (old && old.id === id ? old.avatar : undefined) };
   store.set("name", name);
+  store.set("avatar", me.avatar);
   if (fb && live.ok && live.loaded) {
     const up = { [`people/${id}/name`]: name };
+    if (me.avatar) up[`people/${id}/avatar`] = me.avatar;
     if (old && old.id !== id) {
       const others = Object.keys((live.people[old.id] || {}).conns || {}).filter(k => !conn || k !== conn.key);
       if (conn) fb.onDisconnect(conn).cancel();
@@ -691,7 +823,7 @@ function folks() {
   const groups = model ? model.cast.map(g => g.Group) : [];
   return [...ids].map(id => {
     const p = live.people[id] || {};
-    return { id, name: p.name || id, on: !!p.conns, in: groups.filter(m => (live.claims[slug(m)] || {})[id] != null) };
+    return { id, name: p.name || id, avatar: p.avatar, on: !!p.conns, in: groups.filter(m => (live.claims[slug(m)] || {})[id] != null) };
   }).sort((a, b) => b.on - a.on || a.name.localeCompare(b.name));
 }
 // Destructive buttons take two taps: the first arms it for a few seconds.
@@ -730,6 +862,7 @@ function paint() {
   $("#edit").hidden = !admin;
   if (LIVE) {
     $("#me-name").textContent = me ? (live.people[me.id] || {}).name || me.name : "Add name";
+    put($("#me-av"), me ? face({ name: me.name, avatar: (live.people[me.id] || {}).avatar || me.avatar }, 26) : PERSON);
     $("#net").textContent = live.fail || (!live.ok && Date.now() - lost > 4000) ? "Names offline" : "";
     $("#admin").hidden = !admin;
     if (admin) {
@@ -743,7 +876,7 @@ function paint() {
       $("#lock").textContent = live.locked ? "Locked" : "Lock";
       put($("#plist"), rows.map(p => {
         const a = armed === "kick:" + p.id;
-        return `<div class="p-row${p.on ? "" : " off"}"><i class="pres"></i><span class="p-name">${esc(p.name)}</span>
+        return `<div class="p-row${p.on ? "" : " off"}"><i class="pres"></i>${face(p, 28)}<span class="p-name">${esc(p.name)}</span>
           <span class="p-in">${p.in.map(m => `<span style="color:${colorFor(m)}">${esc(abbr(m))}</span>`).join("")}</span>
           <button type="button" class="x${a ? " armed" : ""}" data-kick="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">${a ? "Remove" : CROSS}</button></div>`;
       }).join("") || '<div class="meta">Nobody yet</div>');
@@ -776,31 +909,75 @@ $("#t-add").onclick = () => {
 };
 $("#t-stop").onclick = () => send("timer", null);
 
-/* ---------- name prompt ---------- */
+/* ---------- join flow: hello + name, pick an avatar, "you're in" ---------- */
+const J = { typed: "", avatar: null, change: false, timer: 0 };
+const randomAvatar = () => AVATARS[Math.floor(Math.random() * AVATARS.length)].id;
+const showStep = n => $$("#join [data-step]").forEach(el => { el.hidden = el.dataset.step !== n; });
+const myAvatar = () => me ? (live.people[me.id] || {}).avatar || me.avatar || null : null;
+function greet() {  // the song title, once the Sheet has loaded
+  const t = $("#title").textContent.trim();
+  $("#j-sub").textContent = t ? `Let's dance to ${t}.` : "Let's dance.";
+}
 function ask() {
-  const d = $("#ask");
-  $("#ask-in").value = me ? me.name : "";
-  $("#ask-in").removeAttribute("aria-invalid");
-  $("#ask-go").textContent = me ? "Save" : "Continue";
-  $("#ask-skip").textContent = store.get("name") == null ? "Just looking" : "Cancel";
-  if (d.showModal) d.showModal(); else d.setAttribute("open", "");
-  $("#ask-in").focus();
+  const d = $("#join");
+  clearTimeout(J.timer);
+  J.change = !!me;
+  J.avatar = myAvatar();
+  $("#j-in").value = me ? me.name : "";
+  $("#j-in").removeAttribute("aria-invalid");
+  $("#j-h").textContent = me ? "Your name" : "Hey, welcome!";
+  $("#j-parade").hidden = $("#j-sub").hidden = !!me;
+  $("#j-parade").innerHTML = ["cat", "bunny", "fox", "panda", "chick"].map((id, i) => avatarSvg(AV.get(id), 52, `;--i:${i}`)).join("");
+  greet();
+  $("#j-skip").textContent = store.get("name") == null ? "Just looking" : "Cancel";
+  showStep("hello");
+  if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
+  $("#j-in").focus();
 }
 function shut() {
-  const d = $("#ask");
+  clearTimeout(J.timer);
+  const d = $("#join");
   if (store.get("name") == null) store.set("name", "");  // asked once; "" means just looking
   if (d.close) d.close(); else d.removeAttribute("open");
 }
-$("#ask-form").addEventListener("submit", e => {
+function pickAvatar(id) {
+  J.avatar = id;
+  $$("#j-picks .pick").forEach(b => b.setAttribute("aria-checked", String(b.dataset.av === id)));
+  $("#j-go").textContent = id ? "That's me" : "Surprise me";
+}
+// Step 1 -> 2: a name someone already uses is the same person, so greet them and preselect their avatar.
+$("#j-name").addEventListener("submit", e => {
   e.preventDefault();
-  if (!setName($("#ask-in").value)) return $("#ask-in").setAttribute("aria-invalid", "true");
-  const mode = pending;
-  pending = null;
-  shut();
-  if (mode) claim(mode, true);
+  const typed = tidy($("#j-in").value), id = slug(typed);
+  if (!id) return $("#j-in").setAttribute("aria-invalid", "true");
+  const own = !!me && me.id === id, known = own ? null : live.people[id];
+  const back = !!(known && AV.has(known.avatar)), name = own ? typed : (known && known.name) || typed;
+  J.typed = typed;
+  if (back) J.avatar = known.avatar;
+  $("#j-ah").textContent = back ? `Welcome back, ${name}!` : `Hi, ${name}!`;
+  $("#j-asub").textContent = back ? "Keep your buddy or pick a new one." : "Pick your buddy.";
+  $("#j-picks").innerHTML = AVATARS.map(a => `<button type="button" class="pick" role="radio" data-av="${a.id}" aria-checked="false" aria-label="${a.name}">${avatarSvg(a, 60)}${a.name}</button>`).join("");
+  pickAvatar(AV.has(J.avatar) ? J.avatar : null);
+  showStep("avatar");
+  const on = $('#j-picks [aria-checked="true"]') || $(".pick", $("#j-picks"));
+  if (on) on.focus({ preventScroll: true });
 });
-$("#ask-skip").onclick = shut;
-$("#ask").addEventListener("close", () => { pending = null; if (store.get("name") == null) store.set("name", ""); });
+$("#j-picks").addEventListener("click", e => { const b = e.target.closest(".pick"); if (b) pickAvatar(b.dataset.av); });
+$("#j-back").onclick = () => { showStep("hello"); $("#j-in").focus(); };
+// Step 3: no avatar picked means a random one.
+$("#j-go").onclick = () => {
+  const avatar = AV.has(J.avatar) ? J.avatar : randomAvatar(), mode = pending;
+  pending = null;
+  setName(J.typed, avatar);
+  if (mode) claim(mode, true);
+  $("#j-me").innerHTML = face(me, 124);
+  $("#j-dh").textContent = J.change ? `Looking good, ${me.name}!` : `You're in, ${me.name}!`;
+  showStep("done");
+  J.timer = setTimeout(shut, 1900);
+};
+$("#j-close").onclick = shut;
+$("#j-skip").onclick = shut;
+$("#join").addEventListener("close", () => { clearTimeout(J.timer); pending = null; if (store.get("name") == null) store.set("name", ""); });
 $("#me").onclick = ask;
 
 /* ---------- admin link: <page>#admin=<code>, checked against ADMIN_HASH and remembered on this phone ---------- */
@@ -829,7 +1006,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && mo
 if (LIVE) {
   $(".top").hidden = false;
   const name = tidy(store.get("name"));
-  if (slug(name)) me = { id: slug(name), name };
+  if (slug(name)) me = { id: slug(name), name, avatar: store.get("avatar") || undefined };
   // last known names first, so they are there before the database answers (and with no signal)
   try { const saved = JSON.parse(store.get("live")); if (saved) { live.people = saved.people || {}; live.claims = saved.claims || {}; } } catch {}
 }

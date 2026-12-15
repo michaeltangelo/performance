@@ -49,11 +49,18 @@ const whoIs = (p, mode, names, ms) => until(p, ([s, n]) => document.querySelecto
 const label = (p, mode) => p.page.$eval(cellSel(mode) + " .lab", el => el.textContent);
 const shot = (p, file, opts = {}) => p.page.screenshot({ path: `${OUT}/${file}.png`, ...opts });
 const noSideScroll = p => p.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-async function enterName(p, name) {
-  await p.page.fill("#ask-in", name);
-  await p.page.click("#ask-go");
-  await p.page.waitForSelector("#ask", { state: "hidden" });
+// The whole join flow: name, avatar (a given one, or none = "Surprise me"), then the "you're in" moment.
+async function enterName(p, name, avatar) {
+  await p.page.fill("#j-in", name);
+  await p.page.click("#j-next");
+  if (avatar) await p.page.click(`.pick[data-av="${avatar}"]`);
+  await p.page.click("#j-go");
+  await p.page.click("#j-close");
+  await p.page.waitForSelector("#join", { state: "hidden" });
 }
+const avatarOf = (p, sel) => p.page.$eval(sel, el => el.querySelector("[data-av]")?.dataset.av ?? (el.querySelector(".av.init") ? "initial" : null));
+const AVATARS = ["cat", "dog", "bunny", "bear", "panda", "fox", "frog", "penguin", "owl", "koala", "tiger", "chick"];
+const stepOf = p => p.page.$$eval("#join [data-step]", els => els.find(e => !e.hidden)?.dataset.step ?? null);
 async function openBlock(p, mode) {
   if (await p.page.$eval(cellSel(mode), el => el.getAttribute("aria-expanded")) !== "true") await p.page.click(cellSel(mode));
   await p.page.waitForSelector(".line .drop.open .card");
@@ -64,27 +71,123 @@ const timerSecs = p => p.page.$eval("#t-left", el => { const m = /^(\d+):(\d\d)$
 await rest("", { method: "DELETE", ...owner });
 
 /* ---------- names and claiming ---------- */
-step("Name on open");
+step("Join flow: new person");
 const ana = await phone("ana");
 await ana.page.waitForSelector(".cell");
-ok(await ana.page.isVisible("#ask"), "first visit asks for a name");
-await sleep(300);
-await shot(ana, "01-name-prompt");
-await ana.page.click("#ask-go");
-ok(await ana.page.isVisible("#ask"), "an empty name is not accepted");
-await enterName(ana, "Ana");
-ok(await ana.page.textContent("#me-name") === "Ana", "the name shows in the header");
-ok(await ana.page.evaluate(() => localStorage.getItem("performance:name")) === "Ana", "and is remembered on the phone");
+ok(await ana.page.isVisible("#join") && await stepOf(ana) === "hello", "first visit opens the welcome card");
+ok(await until(ana, () => /Let's dance to .+/.test(document.querySelector("#j-sub").textContent)) >= 0, "which names the song from the Sheet");
+ok(await ana.page.$$eval("#j-parade .av", e => e.length) === 5, "with a row of avatars");
+ok(await ana.page.evaluate(() => document.activeElement.id) === "j-in", "the name field is focused");
+await sleep(500);
+await shot(ana, "01-greeting");
+await ana.page.click("#j-next");
+ok(await stepOf(ana) === "hello" && await ana.page.getAttribute("#j-in", "aria-invalid") === "true", "an empty name is not accepted");
+await ana.page.fill("#j-in", "Ana");
+await ana.page.press("#j-in", "Enter");
+ok(await stepOf(ana) === "avatar", "Enter goes on to the avatars");
+ok(await ana.page.textContent("#j-ah") === "Hi, Ana!", "greets by name");
+ok(await ana.page.$$eval("#j-picks .pick", e => e.map(x => x.dataset.av).join()) === AVATARS.join(), "twelve avatars, in order");
+ok(await ana.page.$$eval("#j-picks .pick", e => e.every(x => x.getBoundingClientRect().width >= 48 && x.getBoundingClientRect().height >= 48)), "each is a big tap target");
+ok(await ana.page.$$eval('#j-picks [aria-checked="true"]', e => e.length) === 0 && await ana.page.textContent("#j-go") === "Surprise me", "none is picked; the button says Surprise me");
+await ana.page.click('.pick[data-av="fox"]');
+ok(await ana.page.getAttribute('.pick[data-av="fox"]', "aria-checked") === "true" && await ana.page.textContent("#j-go") === "That's me", "tapping one rings it");
+await sleep(250);
+await shot(ana, "02-avatars");
+await ana.page.click('.pick[data-av="owl"]');
+ok(await ana.page.$$eval('#j-picks [aria-checked="true"]', e => e.length) === 1, "only one at a time");
+await ana.page.click('.pick[data-av="fox"]');
+await ana.page.click("#j-go");
+ok(await stepOf(ana) === "done" && await ana.page.textContent("#j-dh") === "You're in, Ana!", "then \"You're in, Ana!\"");
+await sleep(600);
+await shot(ana, "03-youre-in");
+ok(await ana.page.waitForSelector("#join", { state: "hidden", timeout: 4000 }).then(() => true, () => false), "which closes by itself");
+ok(await ana.page.textContent("#me-name") === "Ana" && await avatarOf(ana, "#me-av") === "fox", "the name and avatar show in the header");
+ok(await ana.page.evaluate(() => localStorage.getItem("performance:name")) === "Ana" && await ana.page.evaluate(() => localStorage.getItem("performance:avatar")) === "fox", "and are remembered on the phone");
+ok((await (await rest("live/people/ana/avatar", owner)).json()) === "fox", "the avatar is stored at people/ana/avatar");
+await ana.page.reload();
+await ana.page.waitForSelector(".cell");
+await sleep(400);
+ok(await ana.page.isHidden("#join") && await avatarOf(ana, "#me-av") === "fox", "reopening on the same phone skips the flow");
+
+step("Join flow: returning person on a second phone");
+const anaB = await phone("anaB");
+await anaB.page.waitForSelector(".cell");
+await until(anaB, () => Object.keys(JSON.parse(localStorage.getItem("performance:live") || "{}").people || {}).includes("ana"));
+await anaB.page.fill("#j-in", "  ana ");
+await anaB.page.click("#j-next");
+ok(await anaB.page.textContent("#j-ah") === "Welcome back, Ana!", "a name already in the database is welcomed back");
+ok(await anaB.page.getAttribute('.pick[data-av="fox"]', "aria-checked") === "true" && await anaB.page.textContent("#j-go") === "That's me", "with their avatar preselected");
+await sleep(250);
+await shot(anaB, "04-welcome-back");
+await anaB.page.click("#j-go");
+await anaB.page.click("#j-close");
+ok(await anaB.page.textContent("#me-name") === "Ana" && await avatarOf(anaB, "#me-av") === "fox", "same person, same avatar");
+ok(Object.keys((await (await rest("live/people", owner)).json())).join() === "ana", "still one person record");
+
+step("Join flow: skip to random");
+const rand = await phone("rand");
+await rand.page.waitForSelector(".cell");
+await rand.page.fill("#j-in", "Ben");
+await rand.page.click("#j-next");
+ok(await rand.page.textContent("#j-ah") === "Hi, Ben!", "a new name is not welcomed back");
+await rand.page.click("#j-go");
+const randAv = await rand.page.waitForSelector("#j-me [data-av]").then(el => el.getAttribute("data-av"));
+ok(AVATARS.includes(randAv), `\"Surprise me\" gives a random avatar (${randAv})`);
+await rand.page.click("#j-close");
+ok((await (await rest("live/people/ben/avatar", owner)).json()) === randAv && await avatarOf(rand, "#me-av") === randAv, "and it is stored and shown");
+await rand.ctx.close();
+await rest("live/people/ben", { method: "DELETE", ...owner });
+
+step("Join flow: change name or avatar");
+await ana.page.click("#me");
+ok(await stepOf(ana) === "hello" && await ana.page.inputValue("#j-in") === "Ana" && await ana.page.isHidden("#j-parade"), "tapping your name reopens it with your name filled in");
+await ana.page.click("#j-next");
+ok(await ana.page.getAttribute('.pick[data-av="fox"]', "aria-checked") === "true", "your avatar is preselected");
+await ana.page.click('.pick[data-av="panda"]');
+await ana.page.click("#j-go");
+ok(await ana.page.textContent("#j-dh") === "Looking good, Ana!", "a change gets its own moment");
+await ana.page.click("#j-close");
+ok(await avatarOf(ana, "#me-av") === "panda", "the header shows the new avatar");
+ok(await until(anaB, () => document.querySelector("#me-av [data-av]")?.dataset.av === "panda") >= 0, "and so does her other phone");
+ok((await (await rest("live/people/ana/avatar", owner)).json()) === "panda", "stored as panda");
+await ana.page.click("#me-av");
+ok(await ana.page.isVisible("#join"), "tapping the avatar opens it too");
+await ana.page.click("#j-skip");
+ok(await ana.page.isHidden("#join") && await ana.page.textContent("#me-name") === "Ana", "Cancel leaves everything as it was");
+await anaB.ctx.close();
+
+step("Join flow at 320 and 390 px");
+for (const [w, h] of [[320, 640], [390, 844]]) {
+  const sm = await phone("flow" + w, { width: w, height: h });
+  await sm.page.waitForSelector(".cell");
+  await sleep(400);
+  const fits = async what => ok(await sm.page.$eval("#join", d => { const r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && d.scrollWidth <= d.clientWidth; }) && await noSideScroll(sm), `${w}px: ${what} fits the width`);
+  await fits("the welcome card");
+  await shot(sm, `19-flow-${w}-1-hello`);
+  await sm.page.fill("#j-in", "Wei");
+  await sm.page.click("#j-next");
+  await sm.page.click('.pick[data-av="tiger"]');
+  await fits("the avatar grid");
+  ok(await sm.page.$eval("#j-go", b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), `${w}px: the button is on screen without scrolling`);
+  await sleep(250);
+  await shot(sm, `19-flow-${w}-2-avatars`);
+  await sm.page.click("#j-go");
+  await sleep(500);
+  await fits("the done card");
+  await shot(sm, `19-flow-${w}-3-in`);
+  await sm.ctx.close();
+}
+await rest("live/people/wei", { method: "DELETE", ...owner });
 
 step("Just looking, then joining");
 const ben = await phone("ben");
 await ben.page.waitForSelector(".cell");
-await ben.page.click("#ask-skip");
-ok(!(await ben.page.isVisible("#ask")) && await ben.page.textContent("#me-name") === "Add name", "\"Just looking\" closes the prompt");
+await ben.page.click("#j-skip");
+ok(!(await ben.page.isVisible("#join")) && await ben.page.textContent("#me-name") === "Add name", "\"Just looking\" closes the prompt");
 await openBlock(ben, "Spotlight 1");
 await shot(ben, "02-card-join");
 await cardButton(ben).click();
-ok(await ben.page.isVisible("#ask"), "Join without a name asks for one");
+ok(await ben.page.isVisible("#join") && await stepOf(ben) === "hello", "Join without a name opens the welcome card");
 await enterName(ben, "Ben");
 ok(await whoIs(ben, "Spotlight 1", "Ben") >= 0, "and then joins the group");
 const seen = await whoIs(ana, "Spotlight 1", "Ben");
@@ -118,6 +221,7 @@ await ana2.page.waitForSelector(".cell");
 await enterName(ana2, "  ana ");
 ok(await until(ana2, s => document.querySelector(s)?.classList.contains("mine"), cellSel("Spotlight 3")) >= 0, "typing the same name is the same person");
 ok(await ana2.page.textContent("#me-name") === "Ana" && await who(ana, "Spotlight 3") === "Ana", "and keeps the spelling the first phone used");
+ok(await avatarOf(ana2, "#me-av") === "panda", "and the avatar");
 await openBlock(ana2, "Solo Jazz 2");
 await cardButton(ana2).click();
 ok(await whoIs(ana, "Solo Jazz 2", "Solo Jazz 2") >= 0, "leaving on one phone shows on the other");
@@ -128,7 +232,7 @@ ok(Object.keys(names).sort().join() === "ana,ben" && Object.keys(names.ana.conns
 step("Admin link");
 const boss = await phone("admin", { url: live + "#admin=emu" });
 await boss.page.waitForSelector(".cell");
-await boss.page.click("#ask-skip");
+await boss.page.click("#j-skip");
 ok(await until(boss, () => !document.querySelector("#admin").hidden) >= 0, "the admin link shows the admin tools");
 ok(!boss.page.url().includes("admin"), "and the code is stripped from the address");
 ok(await boss.page.isVisible("#edit"), "admin sees Edit sheet");
@@ -167,6 +271,11 @@ await openBlock(boss, "Spotlight 2");
 await boss.page.fill(".line .drop.open .add input", "Grandma Lee");
 await boss.page.press(".line .drop.open .add input", "Enter");
 ok(await whoIs(ana, "Spotlight 2", "Grandma Lee") >= 0, "a typed name appears for everyone, even while locked");
+ok(await until(ana, () => !!document.querySelector(".line .drop.open .chip")) >= 0 && await avatarOf(ana, '.line .drop.open .chip:has-text("Grandma Lee")') === "initial", "an admin-added name has no avatar: a gray initial circle");
+ok(await rest("live/people/grandma-lee", owner).then(r => r.json()).then(v => v && v.avatar === undefined), "and nothing is stored for it");
+await boss.page.click('[data-tool="people"]');
+ok(await avatarOf(boss, rowOf("Grandma Lee")) === "initial" && await avatarOf(boss, rowOf("Ana")) === "panda", "the admin's people list shows both kinds");
+await boss.page.click('[data-tool="people"]');
 await boss.page.type(".line .drop.open .add input", "Uncle");
 await rest("live/claims/spotlight-2/zed", { method: "PUT", body: "5" });  // someone else changes the group while the admin types
 await until(boss, () => document.querySelectorAll(".line .drop.open .chip").length === 2);
@@ -223,7 +332,7 @@ const late = await phone("late", { init: () => {
   globalThis.Date = class extends Real { constructor(...a) { a.length ? super(...a) : super(Real.now() + off); } static now() { return Real.now() + off; } };
 } });
 await late.page.waitForSelector(".cell");
-await late.page.click("#ask-skip");
+await late.page.click("#j-skip");
 ok(await ana.page.isHidden("#timer"), "no timer bar until one is started");
 await boss.page.click('[data-tool="timer"]');
 await boss.page.waitForTimeout(300);
@@ -273,7 +382,7 @@ await ana.page.evaluate(() => scrollTo(0, 0));
 step("Database unreachable");
 const cut = await phone("cut", { block: "**/firebasejs/**" });
 await cut.page.waitForSelector(".cell");
-await cut.page.click("#ask-skip");
+await cut.page.click("#j-skip");
 ok(await until(cut, () => document.querySelector("#net").textContent === "Names offline") >= 0, "a blocked SDK leaves the map with a quiet status line");
 await openBlock(cut, "Spotlight 1");
 ok(await cardButton(cut).isDisabled(), "and Join is disabled");
@@ -287,7 +396,7 @@ for (const [w, h] of [[390, 844], [320, 640], [1280, 800]]) {
   const off = await phone("off" + w, { width: w, height: h, url: page0 + "?emu=off" });
   await off.page.waitForSelector(".cell");
   await off.page.waitForTimeout(400);
-  ok(await off.page.isHidden("#ask") && await off.page.isHidden("#me") && await off.page.isHidden("#admin") && await off.page.isHidden("#timer"), `${w}px: no prompt, name, admin or timer`);
+  ok(await off.page.isHidden("#join") && await off.page.isHidden("#me") && await off.page.isHidden("#admin") && await off.page.isHidden("#timer"), `${w}px: no prompt, name, admin or timer`);
   ok(await off.page.evaluate(() => !document.querySelector("[data-claim]") && !Object.keys(window).some(k => /firebase/i.test(k)) && !performance.getEntriesByType("resource").some(r => /firebasejs/.test(r.name))), `${w}px: no Join buttons, and the SDK is never fetched`);
   ok(await noSideScroll(off), `${w}px: nothing scrolls sideways`);
   await shot(off, `17-live-off-${w}`, { fullPage: true });
@@ -298,7 +407,7 @@ step("Other widths, live on");
 await boss.ctx.close();
 await ana.ctx.close();
 await rest("live", { method: "PUT", ...owner, body: JSON.stringify({
-  people: Object.fromEntries(["Natasha", "Michael", "Ken Wong", "Alex", "Yvonne", "Hana", "Bob The Builder", "Mamak Pro 321", "Wei"].map(n => [n.toLowerCase().replace(/ /g, "-"), { name: n }])),
+  people: Object.fromEntries(["Natasha", "Michael", "Ken Wong", "Alex", "Yvonne", "Hana", "Bob The Builder", "Mamak Pro 321", "Wei"].map((n, i) => [n.toLowerCase().replace(/ /g, "-"), { name: n, ...(n === "Mamak Pro 321" ? {} : { avatar: AVATARS[(i * 5) % 12] }) }])),
   claims: { "spotlight-1": { wei: 1 }, "spotlight-3": { "bob-the-builder": 1 }, "spotlight-4": { "mamak-pro-321": 1 }, "spotlight-5": { natasha: 1, michael: 2 },
     "spotlight-6": { natasha: 1, michael: 2, "ken-wong": 3, alex: 4, yvonne: 5, hana: 6 }, "spotlight-7": { natasha: 1, michael: 2, "ken-wong": 3, alex: 4, yvonne: 5, hana: 6 }, "solo-jazz-2": { wei: 1, alex: 2 } },
   timer: { end: Date.now() + 9 * 60000 + 30000, len: 600000 },
@@ -327,6 +436,8 @@ ok(await put("live/people/x", { name: "X" }) === 200, "a name can be written");
 ok(await put("live/people/x", { name: 5 }) !== 200, "a name must be text");
 ok(await put("live/people/x", { name: "x".repeat(41) }) !== 200, "and at most 40 characters");
 ok(await put("live/people/x", { name: "X", role: "admin" }) !== 200, "no extra fields on a person");
+ok(await put("live/people/x", { name: "X", avatar: "fox" }) === 200, "an avatar can be written");
+ok(await put("live/people/x", { name: "X", avatar: 5 }) !== 200 && await put("live/people/x", { name: "X", avatar: "z".repeat(21) }) !== 200 && await put("live/people/x", { name: "X", avatar: "z".repeat(20) }) === 200, "it is text of at most 20 characters");
 ok(await put("live/people/" + "y".repeat(61), { name: "Y" }) !== 200, "ids are at most 60 characters");
 ok(await put("live/claims/spotlight-1/x", "soon") !== 200 && await put("live/claims/spotlight-1/x", 5) === 200, "a claim is a number");
 ok(await put("live/timer", { end: 1 }) !== 200 && await put("live/timer", { end: 1, len: 60000 }) === 200, "a timer needs an end and a length");

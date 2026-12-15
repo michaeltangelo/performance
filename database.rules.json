@@ -7,6 +7,7 @@
         "$id": {
           ".validate": "$id.length <= 60 && newData.child('name').isString()",
           "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
+          "avatar": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20" },
           "conns": { "$c": { ".validate": "newData.val() === true" } },
           "$other": { ".validate": false }
         }

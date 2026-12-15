@@ -34,11 +34,20 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
   the Casting tab's `Dancers` column, as they did before 2026-12-15. With a database, that column is ignored.
 - The Firebase SDK is loaded with a dynamic `import()` from gstatic (version pinned in `SDK`). If it is blocked or
   the database is unreachable, the page stays a read-only map and the footer says "Names offline".
-- Everything is under `/live`: `people/<id>` (`name`, and `conns/<key>: true` for each open page, removed by the
+- Everything is under `/live`: `people/<id>` (`name`, `avatar`, and `conns/<key>: true` for each open page, removed by the
   database when the phone drops off), `claims/<group>/<person id>` (time joined, which is the display order),
   `timer` (`end` in database time and `len`, both ms) and `locked`.
 - A person is their name: the id is `slug()` of what they typed, so the same name on two phones is one person.
   Group ids are `slug()` of the Sheet's group name ("Spotlight 3" is `spotlight-3`).
+- Join flow (`#join` dialog, `ask()` and friends): opens on a first visit with live on. Step 1 is the welcome (a row of
+  hopping avatars, the song title from the Sheet) with the name field; step 2 is the avatar grid; step 3 is "You're in,
+  Ana!" and closes itself. A name already in `/live/people` gets "Welcome back" with its avatar preselected; tapping
+  "Surprise me" with nothing picked stores a random one. A name in `localStorage` skips the flow; tapping your name or
+  avatar in the header reopens steps 1 and 2. "Just looking" stores an empty name so it is not asked again.
+- Avatars: the 12 in the `AVATARS` array (id, name, color, inline SVG; the ids are what the database stores in
+  `people/<id>/avatar`, at most 20 characters). `face()` draws one, or a gray initial circle for a person with none
+  (names the admin added). They show beside names in the header chip, the group chips, the Spotlights list and the
+  admin people list, never in the colored song-map blocks (too small). With live off there are no avatars.
 - The database is public and has no sign-in (`docs/decisions/0001-public-realtime-database.md`). `database.rules.json`
   only checks shapes and lengths under `/live` and denies everything else. The lock and the admin tools are
   enforced by the page, not by the database.
