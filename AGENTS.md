@@ -3,10 +3,12 @@
 One static page, `index.html`, published with GitHub Pages at https://michaeltangelo.github.io/performance/
 (titled "Malaysia Performance Session w/ Michael & Natasha"; the repo was called `jam-circle` until 2026-12-15, and
 the old Pages URL no longer works).
-It reads the "Jam Circle Song Maps" Google Sheet live in the browser (gviz CSV endpoint, by tab gid), so
-casting and song-map edits happen in the Sheet, not here. The Sheet is shared "anyone with the link can edit";
-its id is in `index.html`, so anyone who reads the page source can edit the Sheet. Michael chose this on
-2026-12-15 (public page, live from the Sheet).
+It reads the song map from the "Jam Circle Song Maps" Google Sheet live in the browser (gviz CSV endpoint, by tab
+gid), so song-map edits happen in the Sheet, not here. The Sheet is shared "anyone with the link can edit"; its id
+is in `index.html`, so anyone who reads the page source can edit the Sheet. Michael chose this on 2026-12-15
+(public page, live from the Sheet).
+Who dances where, who is online, the lock and the class timer live in a Firebase Realtime Database that the page
+reads and writes directly (see "Live session"). Current state and next steps: `HANDOFF.md`.
 
 - The page is dark only and built for phones: dancers open it in class to see the choreo structure. Keep visible
   text short; longer text (music notes, casting notes) sits behind a tap. The Sheet's long intro lines are not
@@ -14,15 +16,50 @@ its id is in `index.html`, so anyone who reads the page source can edit the Shee
 - The song map is drawn from the Section column: the text before " · " is the line (Intro, Chorus 1, ...), the
   text after it up to the first comma or bracket is the phrase (A1, Bridge, ...), and rows sharing a phrase are
   drawn as halves of one block. Block width is the Counts column, so a 32-bar chorus fills the line.
-- Names come from the Casting tab's Dancers column (split on commas, "&", "and" or new lines). A group with names
-  shows them instead of "Spotlight 3", in its block and in the Spotlights list; a block that is too narrow falls
-  back to first names, then initials, then "S3" (`labels()` and `fit()`).
+- A group with names shows them instead of "Spotlight 3", in its block and in the Spotlights list. A block that is
+  too narrow falls back to first names, then (5 or more people) "Ana, Ben +4", then initials, then "S3"
+  (`labels()` and `fit()`). The viewer's own blocks have a white line under them; their name is underlined.
 - The page title is in the header HTML, and so are the Spotify and YouTube buttons (inline SVG logos). The song
   title and artist come from cell A1 of the song tab.
 - Tab ids and the group colors are constants at the top of the script. If a tab is deleted or recreated in
   the Sheet, its gid changes: read the new ids with the Google Sheets connector and update `TABS`.
 - Colors use the same hues as the Sheet's Mode column and Casting tab fills (red, orange, yellow, green, teal,
   blue, purple, magenta, tan), brightened for the dark page. All Skate is the unlabelled gray block.
-- The last loaded copy is kept in the browser (`localStorage`) and shown first, so the page still opens with no signal.
-- Test: serve the folder on 127.0.0.1 and screenshot it at 390 px wide with a headless Chromium; the page needs
-  network access to Google to show data.
+- The last loaded copy of the Sheet and of the names is kept in the browser (`localStorage`) and shown first, so
+  the page still opens with no signal.
+
+## Live session
+
+- `DB_URL` at the top of the script is the database. Empty means every live feature is hidden and names come from
+  the Casting tab's `Dancers` column, as they did before 2026-12-15. With a database, that column is ignored.
+- The Firebase SDK is loaded with a dynamic `import()` from gstatic (version pinned in `SDK`). If it is blocked or
+  the database is unreachable, the page stays a read-only map and the footer says "Names offline".
+- Everything is under `/live`: `people/<id>` (`name`, and `conns/<key>: true` for each open page, removed by the
+  database when the phone drops off), `claims/<group>/<person id>` (time joined, which is the display order),
+  `timer` (`end` in database time and `len`, both ms) and `locked`.
+- A person is their name: the id is `slug()` of what they typed, so the same name on two phones is one person.
+  Group ids are `slug()` of the Sheet's group name ("Spotlight 3" is `spotlight-3`).
+- The database is public and has no sign-in (`docs/decisions/0001-public-realtime-database.md`). `database.rules.json`
+  only checks shapes and lengths under `/live` and denies everything else. The lock and the admin tools are
+  enforced by the page, not by the database.
+- Admin is a secret link: the page with `#admin=<code>` on the end. The page holds only the SHA-256 of the code
+  (`ADMIN_HASH`); on a match it remembers the code in `localStorage` and strips it from the address. The code is
+  not in this repo. To replace it, generate a new one, put its hash in `ADMIN_HASH`, and give Michael the new
+  link: `node -e 'const c=require("crypto"),k=c.randomBytes(15).toString("base64url");console.log(k,c.createHash("sha256").update(k).digest("hex"))'`
+- Deploy rule changes with `firebase deploy --only database` (project in `.firebaserc`, once it exists).
+
+## Testing
+
+- Song map only: serve the folder on 127.0.0.1 and screenshot it at 390 px wide with a headless Chromium; the
+  page needs network access to Google to show data.
+- Live features: run the database emulator and the end-to-end test. On 127.0.0.1 only, `?emu=9000` makes the page
+  talk to the emulator on that port (the admin link there is `#admin=emu`), and `?emu=off` switches live off.
+
+  ```
+  firebase emulators:start --only database --project demo-performance   # needs Java
+  python3 -m http.server 8931 --bind 127.0.0.1
+  node test/live.mjs                    # BROWSER=webkit for the nearest thing to an iPhone
+  ```
+
+  The test drives several phones at once (two dancers, an admin, a phone with a wrong clock) and writes
+  screenshots to `shots/` (gitignored). Look at them: the design matters as much as the plumbing.

@@ -14,18 +14,28 @@
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased;
     font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer;
-    -webkit-tap-highlight-color: transparent; }
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .wrap { max-width: 600px; margin: 0 auto;
     padding: calc(28px + env(safe-area-inset-top)) 16px calc(36px + env(safe-area-inset-bottom)); }
   .t { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .label { font-size: 11px; font-weight: 600; letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted); margin: 0; }
+  .ico { width: 14px; height: 14px; flex: none; }
+  /* the viewer's own name, wherever it shows */
+  u { text-decoration-thickness: 2px; text-underline-offset: 3px; }
 
   /* header */
+  .top { display: flex; justify-content: flex-end; margin: -14px 0 8px; }
+  #me { position: relative; display: flex; align-items: center; gap: 6px; height: 32px; max-width: 75%; padding: 0 12px 0 9px;
+    border-radius: 999px; background: var(--panel); border: 1px solid #32323b; font-size: 13px; font-weight: 600; }
+  #me::after { content: ""; position: absolute; inset: -5px; }
+  #me .ico { color: var(--muted); }
+  #me span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   h1 { font-size: clamp(1.7rem, 7.6vw, 2.6rem); line-height: 1.08; letter-spacing: -0.03em; font-weight: 700; margin: 0; text-wrap: balance; }
   h1 span { display: block; margin-top: 8px; font-size: max(0.5em, 1.05rem); line-height: 1.3; letter-spacing: -0.01em; font-weight: 500; color: #c4c4ce; }
   h2 { font-size: 1.15rem; line-height: 1.2; letter-spacing: -0.01em; font-weight: 650; margin: 0; }
@@ -33,11 +43,24 @@
   .song b { font-size: 1.05rem; font-weight: 650; }
   .song span { font-size: 0.93rem; color: var(--muted); }
   .listen { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 8px; margin: 14px 0 0; }
-  .listen a { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 11px; border-radius: 999px;
-    background: var(--panel); border: 1px solid #32323b; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; }
+  .listen a, .pill { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 11px; border-radius: 999px;
+    background: var(--panel); border: 1px solid #32323b; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
   .listen svg { width: 20px; height: 20px; flex: none; }
   #stats { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  @media (hover: hover) { .listen a:hover { border-color: var(--muted); } }
+  @media (hover: hover) { .listen a:hover, .pill:hover { border-color: var(--muted); } }
+
+  /* shared timer, pinned to the top while it runs */
+  #timer { position: sticky; top: 0; z-index: 10; padding-top: env(safe-area-inset-top); background: var(--panel); box-shadow: 0 1px 0 var(--line); }
+  .timer-in { display: flex; align-items: center; justify-content: center; gap: 10px; max-width: 600px; min-height: 70px; margin: 0 auto; padding: 6px 16px; }
+  #timer.admin .timer-in { justify-content: space-between; }
+  #t-left { font-size: clamp(2.6rem, 13vw, 3.3rem); line-height: 1; font-weight: 700; letter-spacing: -0.03em; }
+  #t-admin { display: flex; gap: 6px; }
+  #t-bar { display: block; height: 3px; background: var(--ink); transform-origin: 0 50%; transform: scaleX(var(--f, 1)); transition: transform 0.25s linear; }
+  #timer.done { background: var(--ink); color: #111114; animation: flash 0.7s ease-in-out 10 alternate; }
+  #timer.done #t-left { font-size: clamp(2rem, 10.5vw, 2.8rem); }
+  #timer.done.admin #t-left { font-size: clamp(1.4rem, 7vw, 2.2rem); }
+  #timer.done .pill { background: none; border-color: rgba(17, 17, 20, 0.35); color: #111114; }
+  @keyframes flash { to { background-color: #a9a9b4; } }
 
   /* song map: one line per chorus, block width = counts */
   .cols { margin-top: 26px; }
@@ -59,12 +82,13 @@
   .phrase .cell:last-child { border-radius: 0 8px 8px 0; }
   .phrase .cell:only-child { border-radius: 8px; }
   .cell.dim { opacity: 0.35; }
+  .cell.mine { box-shadow: 0 2px 0 var(--bg), 0 5px 0 var(--ink); }  /* a white line under the blocks you dance in */
   .cell[aria-expanded="true"] { outline: 2px solid var(--ink); outline-offset: 2px; z-index: 1; }
   @media (hover: hover) { .cell:hover { filter: brightness(1.12); } }
 
-  /* dropdowns (block details, group details) */
-  .drop { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.22s ease; }
-  .drop.open { grid-template-rows: 1fr; }
+  /* dropdowns (block details, group details, admin tools) */
+  .drop { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.22s ease, visibility 0s 0.22s; }
+  .drop.open { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
   .drop > div { overflow: hidden; min-height: 0; }
   .card { margin-top: 10px; background: var(--panel); border-radius: 12px; padding: 12px 14px 13px; }
   .card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -74,7 +98,24 @@
   .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c, #5a5a66); flex: none; }
   .card .t { font-size: 13px; color: var(--muted); }
   .meta { font-size: 13px; color: var(--muted); margin-top: 2px; }
-  .note { margin: 9px 0 0; font-size: 14px; color: var(--muted); }
+  .note { margin: 11px 0 0; font-size: 14px; color: var(--muted); }
+
+  /* join / leave, and the admin's name chips and add-a-name field */
+  .act { margin-top: 12px; }
+  .act button { display: block; width: 100%; height: 44px; border-radius: 999px; font-size: 15px; font-weight: 700; }
+  .join { background: var(--c); color: #111114; }
+  .leave { border: 1px solid #3c3c46; color: var(--ink); }
+  .act button:disabled { opacity: 0.4; cursor: default; }
+  .locked { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chip { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px 0 13px; border-radius: 999px;
+    background: var(--cell); color: var(--ink); font-size: 13px; font-weight: 600; }
+  .chip .ico { color: var(--muted); }
+  .add, .row { display: flex; gap: 8px; margin-top: 10px; }
+  .in { flex: 1; min-width: 0; height: 44px; padding: 0 15px; border-radius: 999px; border: 1px solid #32323b; background: var(--bg);
+    color: var(--ink); font: inherit; font-size: 16px; }
+  .in::placeholder { color: var(--faint); }
+  .add .pill, .row .pill { height: 44px; padding: 0 18px; }
 
   /* cast */
   .cast-head { display: flex; justify-content: space-between; align-items: baseline; margin: 40px 0 12px; }
@@ -84,19 +125,54 @@
   .g-head { display: block; width: 100%; text-align: left; padding: 13px 0 12px; }
   .g-row { display: flex; align-items: flex-start; gap: 10px; }
   .g-name { font-weight: 600; margin-right: auto; }
+  .group.mine .dot { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
   .g-row .t { font-size: 13px; line-height: 22px; color: var(--muted); }
   .chev { width: 14px; height: 14px; flex: none; color: var(--faint); transition: transform 0.2s; }
   .g-row .chev { margin-top: 4px; }
   [aria-expanded="true"] .chev { transform: rotate(180deg); }
   .track { display: block; position: relative; height: 3px; border-radius: 2px; background: var(--line); margin-top: 11px; }
   .track i { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 2px; background: var(--c); }
-  .g-more { padding: 0 0 13px; font-size: 13px; color: var(--muted); }
+  .g-more { padding: 0 0 14px; font-size: 13px; color: var(--muted); }
   .g-more p { margin: 4px 0 0; }
+
+  /* admin: a row of pills under the header, each opening a dropdown */
+  #admin { margin-top: 22px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill { padding: 0 15px; }
+  .pill b { font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .pill[aria-expanded="true"], .pill[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #111114; }
+  .pill[aria-expanded="true"] b { color: inherit; }
+  .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .quick button { height: 46px; border-radius: 10px; background: var(--cell); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .quick small { font-size: 12px; font-weight: 500; color: var(--muted); }
+  .p-row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+  .p-row + .p-row { border-top: 1px solid var(--line); }
+  .pres { width: 8px; height: 8px; border-radius: 50%; background: #5fdc8c; flex: none; }
+  .off .pres { background: none; box-shadow: inset 0 0 0 1.5px var(--faint); }
+  .p-name { margin-right: auto; font-weight: 600; overflow-wrap: anywhere; }
+  .off .p-name { color: var(--muted); }
+  .p-in { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 7px; font-size: 12px; font-weight: 700; }
+  .x { display: grid; place-items: center; min-width: 40px; height: 40px; margin-right: -12px; color: var(--muted); }
+  .x.armed { margin-right: 0; padding: 0 2px; color: #ff8585; font-size: 13px; font-weight: 650; }
+  .danger { display: block; width: 100%; height: 44px; margin-top: 10px; border-radius: 999px; border: 1px solid #4b2a2f; color: #ff8585; font-size: 14px; font-weight: 600; }
+  .danger.armed { background: #ff7a7a; border-color: #ff7a7a; color: #111114; }
+
+  /* name prompt */
+  dialog { margin: 16vh auto auto; width: min(360px, calc(100% - 32px)); padding: 22px 20px 12px; border: 0; border-radius: 18px;
+    background: var(--panel); color: var(--ink); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6); }
+  dialog::backdrop { background: rgba(6, 6, 8, 0.74); }
+  dialog h2 { font-size: 1.3rem; }
+  dialog .in { display: block; width: 100%; height: 50px; margin-top: 16px; border-radius: 12px; font-size: 17px; }
+  dialog .in[aria-invalid="true"] { border-color: #ff7a7a; }
+  .go { display: block; width: 100%; height: 50px; margin-top: 10px; border-radius: 999px; background: var(--ink); color: #111114; font-weight: 700; }
+  .quiet { display: block; width: 100%; height: 46px; margin-top: 2px; font-size: 14px; color: var(--muted); }
 
   /* footer */
   footer { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 44px; font-size: 12px; color: var(--faint); }
   footer a, footer button { color: var(--muted); text-decoration: none; }
-  footer > :first-child { margin-right: auto; }
+  #updated { margin-right: auto; }
+  #net { width: 100%; }
+  #net:empty { display: none; }
   @media (hover: hover) { footer a:hover, footer button:hover { color: var(--ink); } }
 
   /* loading + error */
@@ -107,17 +183,35 @@
   .err button { display: block; margin-top: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px; color: var(--ink); }
 
   @media (min-width: 920px) {
-    .wrap { max-width: 1000px; padding-top: 56px; }
+    .wrap, .timer-in { max-width: 1000px; }
+    .wrap { padding-top: 56px; }
     .cols { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 64px; align-items: start; }
     .key { height: 24px; }
     .cast-head { margin: 0 0 14px; height: 24px; }
+    #admin { max-width: 480px; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
+<div id="timer" role="timer" hidden>
+  <div class="timer-in">
+    <b id="t-left" class="t"></b>
+    <span id="t-admin" hidden>
+      <button type="button" class="pill" id="t-add">+1 min</button>
+      <button type="button" class="pill" id="t-stop">Stop</button>
+    </span>
+  </div>
+  <i id="t-bar"></i>
+</div>
 <div class="wrap">
   <header>
+    <div class="top" hidden>
+      <button type="button" id="me" aria-label="Your name">
+        <svg class="ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="5" r="3"/><path d="M2.5 14.5a5.5 5.5 0 0 1 11 0z"/></svg>
+        <span id="me-name"></span>
+      </button>
+    </div>
     <h1>Malaysia Performance Session <span>w/ Michael &amp; Natasha</span></h1>
     <p class="song"><b id="title"></b><span id="sub"></span></p>
     <div class="listen">
@@ -130,16 +224,58 @@
       <span id="stats"></span>
     </div>
   </header>
+  <section id="admin" aria-label="Admin" hidden>
+    <div class="tools">
+      <button type="button" class="pill" data-tool="timer" aria-expanded="false">Timer</button>
+      <button type="button" class="pill" data-tool="people" aria-expanded="false">People <b id="n-on"></b></button>
+      <button type="button" class="pill" id="lock" aria-pressed="false">Lock</button>
+    </div>
+    <div class="drop" id="tool-timer" aria-hidden="true"><div><div class="card">
+      <div class="quick">
+        <button type="button" data-min="3">3 <small>min</small></button>
+        <button type="button" data-min="5">5 <small>min</small></button>
+        <button type="button" data-min="10">10 <small>min</small></button>
+        <button type="button" data-min="15">15 <small>min</small></button>
+      </div>
+      <form class="row" id="custom">
+        <input class="in" name="m" type="number" inputmode="decimal" min="0.1" max="600" step="any" placeholder="Minutes" aria-label="Minutes">
+        <button type="submit" class="pill">Start</button>
+      </form>
+    </div></div></div>
+    <div class="drop" id="tool-people" aria-hidden="true"><div><div class="card">
+      <div id="plist"></div>
+      <button type="button" class="danger" id="clear">Clear everything</button>
+    </div></div></div>
+  </section>
   <main id="main"><div class="cols"><div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></div></main>
   <footer>
+    <span id="net"></span>
     <span id="updated">Loading…</span>
     <button id="reload" type="button">Refresh</button>
     <a id="edit" target="_blank" rel="noopener">Edit sheet</a>
   </footer>
 </div>
+<dialog id="ask" aria-labelledby="ask-h">
+  <form id="ask-form" novalidate>
+    <h2 id="ask-h">Your name</h2>
+    <input class="in" id="ask-in" type="text" maxlength="30" placeholder="First name" aria-labelledby="ask-h"
+      autocomplete="given-name" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done">
+    <button type="submit" class="go" id="ask-go">Continue</button>
+    <button type="button" class="quiet" id="ask-skip">Just looking</button>
+  </form>
+</dialog>
 <script>
 const SHEET = "162fS3hsohyPt1Qb9MrWmUradRM1ajrmilIxuLAW20a4";
 const TABS = { song: 1085483464, casting: 208895177 };
+// Realtime Database holding names, claims, the timer and the lock. "" switches every live feature off.
+const DB_URL = "";
+const SDK = "https://www.gstatic.com/firebasejs/13.4.0/";
+// SHA-256 of the admin code. The admin link is this page with #admin=<code>; the code itself is never in the repo.
+const ADMIN_HASH = "19c2aeb00c8bcef744d7bcd531b675d77b724dcee3e174085499b69246b27bde";
+// Local testing only: ?emu=9000 talks to the database emulator on that port (admin code "emu"), ?emu=off turns live off.
+const EMU = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? new URLSearchParams(location.search).get("emu") : null;
+const LIVE = EMU != null ? +EMU > 0 : !!DB_URL;
+const ROOT = "live";
 const ALL = "All Skate";
 // Same hues as the Sheet (red, orange, yellow, green, teal, blue, purple, magenta, tan), brightened for a dark page.
 const COLORS = {
@@ -148,7 +284,10 @@ const COLORS = {
   "Spotlight 7": "#ad9eff", "Solo Jazz 1": "#ff85c8", "Solo Jazz 2": "#dcbf92",
 };
 const CACHE = "performance:data";
-const CHEV = '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg>';
+const svg = (cls, d) => `<svg class="${cls}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const CHEV = svg("chev", '<path d="M3.5 6l4.5 4.5L12.5 6"/>');
+const CROSS = svg("ico", '<path d="M4 4l8 8M12 4l-8 8"/>');
+const LOCK = svg("ico", '<rect x="3" y="7" width="10" height="7" rx="2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>');
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -158,25 +297,55 @@ const clock = ms => new Date(ms).toLocaleTimeString([], { hour: "numeric", minut
 const colorFor = m => COLORS[m] || "#c9c4ba";
 // "Spotlight 3" -> "S3", "Solo Jazz 2" -> "SJ2"
 const abbr = m => { const x = /^(.*?)\s*(\d+)$/.exec(m); return (x ? x[1] : m).split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase()).join("") + (x ? x[2] : ""); };
+// Swap an element's HTML only when it changed, so a field someone is typing in is left alone.
+const put = (el, html) => { if (el && el.__html !== html) { el.innerHTML = html; el.__html = html; } };
+const store = {
+  get(k) { try { return localStorage.getItem("performance:" + k); } catch { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem("performance:" + k) : localStorage.setItem("performance:" + k, v); } catch {} },
+};
 
-// Dancers cell -> people ("John, Barbara" / "John & Barbara" / one per line)
+// A typed name, tidied for display, and its id: same name on another phone is the same person.
+const tidy = s => String(s || "").normalize("NFKC").replace(/\s+/g, " ").trim().slice(0, 30).trim();
+const slug = s => tidy(s).toLowerCase().replace(/[.$#\[\]\/\u0000-\u001f\u007f]/g, "").trim().replace(/ /g, "-");
+// Dancers cell -> people ("John, Barbara" / "John & Barbara" / one per line); only used while live is off.
 const people = s => (s || "").split(/\s*(?:[,;\n\/&]|\band\b)\s*/i).map(x => x.trim()).filter(Boolean);
 const joinNames = a => a.length === 2 ? a.join(" & ") : a.join(", ");
-const initials = name => name.split(/\s+/).map(w => /^\d+$/.test(w) ? w : w[0].toUpperCase()).join("");
-const dancers = mode => { const g = model.castBy[mode]; return g ? joinNames(people(g.Dancers)) : ""; };
-// What a block can say, longest first; fit() keeps the first one that fits the block.
-function labels(mode) {
-  const ps = people((model.castBy[mode] || {}).Dancers);
-  if (!ps.length) return [abbr(mode)];
-  const firsts = ps.map(n => n.split(/\s+/)[0]);
-  return [...new Set([joinNames(ps), joinNames(firsts), ps.map(initials).join("·\u200b"),
-    firsts.map(f => f[0].toUpperCase()).join("·\u200b"), abbr(mode)])];
-}
+const first = w => [...w][0].toUpperCase();
+const initials = name => name.split(/\s+/).map(w => /^\d+$/.test(w) ? w : first(w)).join("");
 
 let model = null, shown = "", busy = false;
 let cell = null;   // index of the open block in the map
 let group = null;  // name of the open group in the cast list
 let hi = null;     // group highlighted in the map (the last one picked in either place)
+
+// Live session state. people: id -> { name, conns }, claims: group id -> person id -> time joined.
+const live = { ok: false, loaded: false, fail: false, people: {}, claims: {}, timer: null, locked: false, skew: 0 };
+let fb = null;      // the database SDK, once it has loaded
+let conn = null;    // this phone's presence entry under people/<me>/conns
+let me = null;      // { id, name } once a name is entered
+let admin = false;
+let tool = null;    // open admin dropdown: "timer" or "people"
+let armed = null;   // a destructive button waiting for its second tap
+let pending = null; // group to join once a name is entered
+let lost = Date.now(), ticking = 0, ran = null, rang = null;
+
+// Who dances in a group, in the order they joined.
+function roster(mode) {
+  if (!LIVE) return people((model.castBy[mode] || {}).Dancers).map(name => ({ id: name, name }));
+  const c = live.claims[slug(mode)] || {};
+  return Object.keys(c).sort((a, b) => c[a] - c[b] || (a < b ? -1 : 1))
+    .map(id => ({ id, name: (live.people[id] || {}).name || id, me: !!me && id === me.id }));
+}
+const namesHTML = list => joinNames(list.map(p => p.me ? `<u>${esc(p.name)}</u>` : esc(p.name))).replace(" & ", " &amp; ");
+// What a block can say, longest first; fit() keeps the first one that fits the block.
+function labels(mode, ps) {
+  if (!ps.length) return [abbr(mode)];
+  const firsts = ps.map(n => n.split(/\s+/)[0]), out = [joinNames(ps), joinNames(firsts)];
+  // big groups: as many first names as fit, then a count ("Ana, Ben +4")
+  if (ps.length > 4) for (let k = ps.length - 1; k; k--) out.push(firsts.slice(0, k).join(", ") + " +" + (ps.length - k));
+  out.push(ps.map(initials).join("·\u200b"), firsts.map(first).join("·\u200b"), abbr(mode));
+  return [...new Set(out)];
+}
 
 /* ---------- data ---------- */
 function csvUrl(gid, range) {
@@ -258,6 +427,9 @@ function build(data, at) {
 }
 
 /* ---------- render ---------- */
+// Each dropdown has three slots: details, the admin's add-a-name field, then Join / Leave.
+const SLOTS = "<div></div><div></div><div></div>";
+
 function show(data, at) {
   const sig = JSON.stringify(data);
   model = build(data, at);
@@ -278,10 +450,9 @@ function show(data, at) {
       <div class="line-head"><span class="label">${esc(l.name)}</span><span class="t">${esc(l.start)}</span></div>
       <div class="bar">${l.phrases.map(p => `<div class="phrase" style="--w:${p.total}">${p.rows.map(block).join("")}</div>`).join("")}${
         l.total < model.widest ? `<span class="spacer" style="--w:${model.widest - l.total}"></span>` : ""}</div>
-      <div class="drop" aria-hidden="true"><div><div class="card"></div></div></div>
+      <div class="drop" aria-hidden="true"><div><div class="card">${SLOTS}</div></div></div>
     </div>`).join("");
 
-  const anyCast = model.cast.some(g => g.Dancers);
   const cast = model.cast.map(g => {
     const spans = [];  // when this group dances, back-to-back blocks joined into one stretch
     for (const r of model.rows) if (r.Mode === g.Group && !isNaN(r.s) && !isNaN(r.e)) {
@@ -289,24 +460,22 @@ function show(data, at) {
       if (prev && r.s <= prev[1]) prev[1] = Math.max(prev[1], r.e); else spans.push([r.s, r.e]);
     }
     const segs = spans.map(([s, e]) => `<i style="left:${(s / model.length * 100).toFixed(2)}%;width:${((e - s) / model.length * 100).toFixed(2)}%"></i>`).join("");
-    const who = dancers(g.Group);
-    const where = [who && g.Group, g["Dances in"], g.Counts && g.Counts + " counts"].filter(Boolean).map(esc).join(" · ");
     return `<div class="group" data-mode="${esc(g.Group)}" style="--c:${colorFor(g.Group)}">
       <button type="button" class="g-head" aria-expanded="false">
-        <span class="g-row"><i class="dot"></i><span class="g-name">${esc(who || g.Group)}</span><span class="t">${esc(g.Time)}</span>${CHEV}</span>
+        <span class="g-row"><i class="dot"></i><span class="g-name"></span><span class="t">${esc(g.Time)}</span>${CHEV}</span>
         <span class="track">${segs}</span>
       </button>
-      <div class="drop" aria-hidden="true"><div><div class="g-more">${where}${g.Notes ? `<p>${esc(g.Notes)}</p>` : ""}</div></div></div>
+      <div class="drop" aria-hidden="true"><div><div class="g-more">${SLOTS}</div></div></div>
     </div>`;
   }).join("");
 
   $("#main").innerHTML = `<div class="cols">
       <section aria-label="Song map">
-        <div class="key"><i></i><span>${ALL} · everyone</span><span>Tap a block</span></div>
+        <div class="key"><i></i><span>${ALL} · everyone</span><span id="hint"></span></div>
         ${map}
       </section>
       ${model.cast.length ? `<section aria-label="Spotlights">
-        <div class="cast-head"><h2>Spotlights</h2>${anyCast ? "" : "<span>No names yet</span>"}</div>
+        <div class="cast-head"><h2>Spotlights</h2><span id="none"></span></div>
         ${cast}
       </section>` : ""}
     </div>`;
@@ -328,48 +497,88 @@ function fit() {
 }
 
 function block(r) {
-  const all = r.Mode === ALL, who = dancers(r.Mode) || r.Mode;
+  const all = r.Mode === ALL;
   return `<button type="button" class="cell" data-i="${r.i}" data-mode="${esc(r.Mode)}" aria-expanded="false"
-    aria-label="${esc(`${r.Section}, ${who}, ${r.Start} to ${r.End}`)}" title="${esc(`${r.Section} · ${who}`)}"
-    ${all ? "" : `data-labels="${esc(JSON.stringify(labels(r.Mode)))}" `}style="--w:${r.w}${all ? "" : ";--c:" + colorFor(r.Mode)}">${
-    all ? "" : `<span class="lab">${esc(abbr(r.Mode))}</span>`}</button>`;
+    aria-label="${esc(`${r.Section}, ${r.Mode}, ${r.Start} to ${r.End}`)}" title="${esc(`${r.Section} · ${r.Mode}`)}"
+    style="--w:${r.w}${all ? "" : ";--c:" + colorFor(r.Mode)}">${all ? "" : `<span class="lab">${esc(abbr(r.Mode))}</span>`}</button>`;
 }
 
-function card(r) {
+function card(r, list) {
   const all = r.Mode === ALL;
-  const who = dancers(r.Mode);
-  const meta = [who && r.Mode, r.phrase, r.extra, r.Counts && r.Counts + " counts"].filter(Boolean).map(esc).join(" · ");
+  const meta = [list.length && r.Mode, r.phrase, r.extra, r.Counts && r.Counts + " counts"].filter(Boolean).map(esc).join(" · ");
   return `<div class="card-top">
-      <span class="who"><i class="dot"${all ? "" : ` style="--c:${colorFor(r.Mode)}"`}></i><span>${esc(who || r.Mode)}${all ? " <small>everyone</small>" : ""}</span></span>
+      <span class="who"><i class="dot"${all ? "" : ` style="--c:${colorFor(r.Mode)}"`}></i><span>${list.length ? namesHTML(list) : esc(r.Mode)}${all ? " <small>everyone</small>" : ""}</span></span>
       <span class="t">${esc(r.Start)}–${esc(r.End)}</span>
     </div>
-    ${meta ? `<div class="meta">${meta}</div>` : ""}
-    ${r["Music notes"] ? `<p class="note">${esc(r["Music notes"])}</p>` : ""}`;
+    ${meta ? `<div class="meta">${meta}</div>` : ""}`;
+}
+function more(g, list) {
+  const where = [list.length && g.Group, g["Dances in"], g.Counts && g.Counts + " counts"].filter(Boolean).map(esc).join(" · ");
+  return where + (g.Notes ? `<p>${esc(g.Notes)}</p>` : "");
+}
+// Admin only: each name as a chip that removes it, and a field to add someone who has no phone.
+function chips(mode, list) {
+  return LIVE && admin && list.length ? `<div class="chips">${list.map(p =>
+    `<button type="button" class="chip" data-rm="${esc(p.id)}" data-mode="${esc(mode)}" aria-label="Remove ${esc(p.name)}">${esc(p.name)}${CROSS}</button>`).join("")}</div>` : "";
+}
+function adder(mode) {
+  return LIVE && admin && mode !== ALL ? `<form class="add" data-mode="${esc(mode)}">
+    <input class="in" name="n" maxlength="30" placeholder="Add a name" aria-label="Add a name" autocapitalize="words" autocorrect="off" autocomplete="off" enterkeyhint="done">
+    <button type="submit" class="pill">Add</button></form>` : "";
+}
+function act(mode, list) {
+  if (!LIVE || mode === ALL) return "";
+  const mine = list.some(p => p.me);
+  return `<div class="act" style="--c:${colorFor(mode)}">${live.locked && !admin ? `<span class="locked">${LOCK}Locked</span>`
+    : `<button type="button" class="${mine ? "leave" : "join"}" data-claim="${mine ? "" : "1"}" data-mode="${esc(mode)}"${live.ok ? "" : " disabled"}>${mine ? "Leave" : "Join"}</button>`}</div>`;
+}
+function fill(box, top, mode, list, end) {
+  put(box.children[0], top + chips(mode, list));
+  put(box.children[1], adder(mode));
+  put(box.children[2], act(mode, list) + end);
+}
+function toggle(drop, on) {
+  drop.classList.toggle("open", on);
+  drop.setAttribute("aria-hidden", String(!on));
 }
 
-// Reflect the three bits of state in the page without rebuilding it, so the dropdowns animate.
+// Reflect the state in the page without rebuilding it, so the dropdowns animate and typing isn't interrupted.
 function apply() {
+  const lists = {};
+  const of = mode => lists[mode] || (lists[mode] = mode === ALL ? [] : roster(mode));
   $$(".cell").forEach(el => {
-    el.setAttribute("aria-expanded", String(+el.dataset.i === cell));
-    el.classList.toggle("dim", !!hi && el.dataset.mode !== hi);
+    const mode = el.dataset.mode, r = model.rows[+el.dataset.i], list = of(mode);
+    el.setAttribute("aria-expanded", String(r.i === cell));
+    el.classList.toggle("dim", !!hi && mode !== hi);
+    if (mode === ALL) return;
+    const who = list.length ? joinNames(list.map(p => p.name)) : mode;
+    el.classList.toggle("mine", list.some(p => p.me));
+    el.dataset.labels = JSON.stringify(labels(mode, list.map(p => p.name)));
+    el.setAttribute("aria-label", `${r.Section}, ${who}, ${r.Start} to ${r.End}`);
+    el.title = `${r.Section} · ${who}`;
   });
   $$(".line").forEach(el => {
     const r = cell != null && model.rows[cell].line === +el.dataset.l ? model.rows[cell] : null;
     const drop = $(".drop", el);
-    if (r) $(".card", drop).innerHTML = card(r);
-    drop.classList.toggle("open", !!r);
-    drop.setAttribute("aria-hidden", String(!r));
+    if (r) fill($(".card", drop), card(r, of(r.Mode)), r.Mode, of(r.Mode), r["Music notes"] ? `<p class="note">${esc(r["Music notes"])}</p>` : "");
+    toggle(drop, !!r);
   });
   $$(".group").forEach(el => {
-    const on = el.dataset.mode === group;
+    const mode = el.dataset.mode, on = mode === group, list = of(mode);
+    put($(".g-name", el), list.length ? namesHTML(list) : esc(mode));
+    el.classList.toggle("mine", list.some(p => p.me));
+    fill($(".g-more", el), more(model.castBy[mode], list), mode, list, "");
     $(".g-head", el).setAttribute("aria-expanded", String(on));
-    $(".drop", el).classList.toggle("open", on);
-    $(".drop", el).setAttribute("aria-hidden", String(!on));
+    toggle($(".drop", el), on);
   });
+  put($("#hint"), LIVE && !live.locked ? "Tap a color to join" : "Tap a block");
+  put($("#none"), model.cast.some(g => of(g.Group).length) ? "" : "No names yet");
 }
 
 $("#main").addEventListener("click", e => {
-  const c = e.target.closest(".cell"), g = e.target.closest(".g-head");
+  const c = e.target.closest(".cell"), g = e.target.closest(".g-head"), b = e.target.closest("[data-claim], [data-rm]");
+  if (b && b.dataset.rm) return send(`claims/${slug(b.dataset.mode)}/${b.dataset.rm}`, null);
+  if (b) return claim(b.dataset.mode, !!b.dataset.claim);
   if (c) {
     const i = +c.dataset.i;
     cell = cell === i ? null : i;
@@ -382,6 +591,234 @@ $("#main").addEventListener("click", e => {
   else return;
   apply();
 });
+$("#main").addEventListener("submit", e => {
+  const f = e.target.closest(".add");
+  if (!f) return;
+  e.preventDefault();
+  if (addTo(f.dataset.mode, f.n.value)) f.reset();
+});
+
+/* ---------- live session: names, claims, admin and the timer, kept in the Realtime Database ---------- */
+const now = () => Date.now() + live.skew;  // the database's clock, so a phone with the wrong time still counts down right
+const send = (path, v) => { if (fb && live.ok) fb.set(fb.at(path), v).catch(() => {}); };
+const patch = up => { if (fb && live.ok) fb.update(fb.at(), up).catch(() => {}); };
+
+async function connect() {
+  try {
+    const [{ initializeApp }, d] = await Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-database.js")]);
+    const db = d.getDatabase(initializeApp({ databaseURL: EMU ? `http://127.0.0.1:${+EMU}/?ns=demo-performance-default-rtdb` : DB_URL }));
+    fb = { ...d, at: p => d.ref(db, p ? ROOT + "/" + p : ROOT) };
+    d.onValue(d.ref(db, ".info/serverTimeOffset"), s => { live.skew = s.val() || 0; });
+    d.onValue(d.ref(db, ".info/connected"), s => {
+      live.ok = !!s.val();
+      if (!live.ok) { conn = null; lost = Date.now(); setTimeout(paint, 4100); }
+      enter(); paint();
+    });
+    d.onValue(fb.at(), s => {
+      const v = s.val() || {};
+      Object.assign(live, { loaded: true, people: v.people || {}, claims: v.claims || {}, timer: v.timer || null, locked: v.locked === true });
+      store.set("live", JSON.stringify({ claims: live.claims,
+        people: Object.fromEntries(Object.entries(live.people).map(([id, p]) => [id, { name: p.name }])) }));
+      enter(); paint();
+    }, () => { live.fail = true; paint(); });
+  } catch { live.fail = true; paint(); }
+}
+
+// Presence: one entry per open page under people/<me>/conns, removed by the database when the phone drops off.
+// Runs again whenever the entry is missing, so someone an admin removed while online simply shows up again.
+function enter() {
+  if (!fb || !live.ok || !live.loaded || !me) return;
+  const mine = live.people[me.id] || {};
+  if (conn && (mine.conns || {})[conn.key]) return;
+  conn = fb.push(fb.at(`people/${me.id}/conns`));
+  fb.onDisconnect(conn).remove();
+  patch({ [`people/${me.id}/name`]: mine.name || me.name, [`people/${me.id}/conns/${conn.key}`]: true });
+}
+
+function setName(raw) {
+  const typed = tidy(raw), id = slug(typed);
+  if (!id) return false;
+  const old = me;
+  // A name someone already uses keeps its spelling; retyping your own name is how you fix its capitals.
+  const name = old && old.id === id ? typed : (live.people[id] || {}).name || typed;
+  me = { id, name };
+  store.set("name", name);
+  if (fb && live.ok && live.loaded) {
+    const up = { [`people/${id}/name`]: name };
+    if (old && old.id !== id) {
+      const others = Object.keys((live.people[old.id] || {}).conns || {}).filter(k => !conn || k !== conn.key);
+      if (conn) fb.onDisconnect(conn).cancel();
+      if (others.length) { if (conn) up[`people/${old.id}/conns/${conn.key}`] = null; }  // another phone still uses the old name
+      else {  // a fixed typo: the old name goes and its claims follow
+        up[`people/${old.id}`] = null;
+        for (const g in live.claims) if (live.claims[g][old.id] != null) {
+          up[`claims/${g}/${old.id}`] = null;
+          if (live.claims[g][id] == null) up[`claims/${g}/${id}`] = live.claims[g][old.id];
+        }
+      }
+      conn = null;
+    }
+    if (!conn) {
+      conn = fb.push(fb.at(`people/${id}/conns`));
+      fb.onDisconnect(conn).remove();
+      up[`people/${id}/conns/${conn.key}`] = true;
+    }
+    patch(up);
+  }
+  paint();
+  return true;
+}
+
+function claim(mode, on) {
+  if (!me) { pending = mode; return ask(); }
+  if (fb && (admin || !live.locked)) send(`claims/${slug(mode)}/${me.id}`, on ? fb.serverTimestamp() : null);
+}
+function addTo(mode, raw) {
+  const name = tidy(raw), id = slug(name);
+  if (!id || !fb || !live.ok) return false;
+  patch({ [`people/${id}/name`]: (live.people[id] || {}).name || name, [`claims/${slug(mode)}/${id}`]: fb.serverTimestamp() });
+  return true;
+}
+function kick(id) {
+  const up = { ["people/" + id]: null };
+  for (const g in live.claims) if (live.claims[g][id] != null) up[`claims/${g}/${id}`] = null;
+  patch(up);
+}
+// Everyone the database knows: online first, then by name.
+function folks() {
+  const ids = new Set(Object.keys(live.people));
+  for (const g in live.claims) for (const id in live.claims[g]) ids.add(id);
+  const groups = model ? model.cast.map(g => g.Group) : [];
+  return [...ids].map(id => {
+    const p = live.people[id] || {};
+    return { id, name: p.name || id, on: !!p.conns, in: groups.filter(m => (live.claims[slug(m)] || {})[id] != null) };
+  }).sort((a, b) => b.on - a.on || a.name.localeCompare(b.name));
+}
+// Destructive buttons take two taps: the first arms it for a few seconds.
+function arm(key, run) {
+  if (armed === key) { armed = null; run(); }
+  else { armed = key; setTimeout(() => { if (armed === key) { armed = null; paint(); } }, 3500); }
+  paint();
+}
+
+// The timer stores when it ends (database time), never ticks, so every phone shows the same number.
+function startTimer(min) {
+  const len = Math.round(min * 60000);
+  send("timer", { end: now() + len, len });
+}
+function clockwork() {
+  const t = live.timer, left = t ? t.end - now() : NaN, on = left > -120000;  // "Time's up" stays for two minutes
+  $("#timer").hidden = !on;
+  if (!on) { clearInterval(ticking); ticking = 0; return; }
+  if (!ticking) ticking = setInterval(clockwork, 200);
+  const done = left <= 0, s = Math.ceil(Math.max(0, left) / 1000);
+  $("#t-left").textContent = done ? "Time's up" : Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  $("#timer").classList.toggle("done", done);
+  $("#timer").classList.toggle("admin", admin);
+  $("#t-admin").hidden = !admin;
+  $("#t-stop").textContent = done ? "Clear" : "Stop";
+  $("#t-bar").style.setProperty("--f", done ? 0 : Math.min(1, left / t.len).toFixed(4));
+  if (!done) ran = t.end;
+  else if (ran === t.end && rang !== t.end) {  // buzz once, and only if this phone watched it run out
+    rang = t.end;
+    try { navigator.vibrate && navigator.vibrate([300, 150, 300, 150, 500]); } catch {}
+  }
+}
+
+// Reflect the live state: name chip, status line, admin tools, timer, then the map and lists.
+function paint() {
+  $("#edit").hidden = !admin;
+  if (LIVE) {
+    $("#me-name").textContent = me ? (live.people[me.id] || {}).name || me.name : "Add name";
+    $("#net").textContent = live.fail || (!live.ok && Date.now() - lost > 4000) ? "Names offline" : "";
+    $("#admin").hidden = !admin;
+    if (admin) {
+      const rows = folks();
+      $("#n-on").textContent = rows.filter(p => p.on).length || "";
+      $$("[data-tool]").forEach(b => {
+        b.setAttribute("aria-expanded", String(b.dataset.tool === tool));
+        toggle($("#tool-" + b.dataset.tool), b.dataset.tool === tool);
+      });
+      $("#lock").setAttribute("aria-pressed", String(live.locked));
+      $("#lock").textContent = live.locked ? "Locked" : "Lock";
+      put($("#plist"), rows.map(p => {
+        const a = armed === "kick:" + p.id;
+        return `<div class="p-row${p.on ? "" : " off"}"><i class="pres"></i><span class="p-name">${esc(p.name)}</span>
+          <span class="p-in">${p.in.map(m => `<span style="color:${colorFor(m)}">${esc(abbr(m))}</span>`).join("")}</span>
+          <button type="button" class="x${a ? " armed" : ""}" data-kick="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">${a ? "Remove" : CROSS}</button></div>`;
+      }).join("") || '<div class="meta">Nobody yet</div>');
+      $("#clear").classList.toggle("armed", armed === "clear");
+      $("#clear").textContent = armed === "clear" ? "Tap again to clear" : "Clear everything";
+    }
+    clockwork();
+  }
+  if (model) { apply(); fit(); }
+}
+
+$("#admin").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.tool) { tool = tool === b.dataset.tool ? null : b.dataset.tool; paint(); }
+  else if (b.id === "lock") send("locked", !live.locked);
+  else if (b.dataset.min) { startTimer(+b.dataset.min); tool = null; paint(); }
+  else if (b.dataset.kick) arm("kick:" + b.dataset.kick, () => kick(b.dataset.kick));
+  else if (b.id === "clear") arm("clear", () => patch({ people: null, claims: null }));
+});
+$("#custom").addEventListener("submit", e => {
+  e.preventDefault();
+  const m = parseFloat(e.target.m.value);
+  if (!(m > 0 && m <= 600)) return;
+  startTimer(m); e.target.reset(); tool = null; paint();
+});
+$("#t-add").onclick = () => {
+  const t = live.timer;
+  if (t) send("timer", t.end > now() ? { end: t.end + 60000, len: t.len + 60000 } : { end: now() + 60000, len: 60000 });
+};
+$("#t-stop").onclick = () => send("timer", null);
+
+/* ---------- name prompt ---------- */
+function ask() {
+  const d = $("#ask");
+  $("#ask-in").value = me ? me.name : "";
+  $("#ask-in").removeAttribute("aria-invalid");
+  $("#ask-go").textContent = me ? "Save" : "Continue";
+  $("#ask-skip").textContent = store.get("name") == null ? "Just looking" : "Cancel";
+  if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+  $("#ask-in").focus();
+}
+function shut() {
+  const d = $("#ask");
+  if (store.get("name") == null) store.set("name", "");  // asked once; "" means just looking
+  if (d.close) d.close(); else d.removeAttribute("open");
+}
+$("#ask-form").addEventListener("submit", e => {
+  e.preventDefault();
+  if (!setName($("#ask-in").value)) return $("#ask-in").setAttribute("aria-invalid", "true");
+  const mode = pending;
+  pending = null;
+  shut();
+  if (mode) claim(mode, true);
+});
+$("#ask-skip").onclick = shut;
+$("#ask").addEventListener("close", () => { pending = null; if (store.get("name") == null) store.set("name", ""); });
+$("#me").onclick = ask;
+
+/* ---------- admin link: <page>#admin=<code>, checked against ADMIN_HASH and remembered on this phone ---------- */
+async function unlock() {
+  const m = /^#admin=(.+)$/.exec(location.hash);
+  if (m) history.replaceState(null, "", location.pathname + location.search);
+  const code = m ? decodeURIComponent(m[1]) : store.get("admin");
+  if (!code) return;
+  let ok = false;
+  try {
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
+    ok = EMU ? code === "emu" : [...new Uint8Array(hash)].map(x => x.toString(16).padStart(2, "0")).join("") === ADMIN_HASH;
+  } catch {}
+  if (ok) { admin = true; store.set("admin", code); }
+  else if (!m) { admin = false; store.set("admin", null); }
+  paint();
+}
+addEventListener("hashchange", unlock);
 
 $("#edit").href = `https://docs.google.com/spreadsheets/d/${SHEET}/edit#gid=${TABS.song}`;
 $("#reload").onclick = load;
@@ -389,9 +826,22 @@ addEventListener("resize", fit);
 // Pick up Sheet edits when someone comes back to the tab.
 document.addEventListener("visibilitychange", () => { if (!document.hidden && model && Date.now() - model.at > 60000) load(); });
 
+if (LIVE) {
+  $(".top").hidden = false;
+  const name = tidy(store.get("name"));
+  if (slug(name)) me = { id: slug(name), name };
+  // last known names first, so they are there before the database answers (and with no signal)
+  try { const saved = JSON.parse(store.get("live")); if (saved) { live.people = saved.people || {}; live.claims = saved.claims || {}; } } catch {}
+}
+paint();
+unlock();
 // Show the last copy straight away (and when the studio has no signal), then fetch the live one.
 try { const saved = JSON.parse(localStorage.getItem(CACHE)); if (saved && saved.data) show(saved.data, saved.at); } catch {}
 load();
+if (LIVE) {
+  connect();
+  if (store.get("name") == null) ask();
+}
 </script>
 </body>
 </html>
