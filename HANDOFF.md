@@ -21,6 +21,7 @@ Last updated 2026-12-15. The class is on 2026-12-16, evening Malaysia time (abou
 
 Built on branch `wip/audio-player` (not on `main`), switched off until `AUDIO.url` is set. See "Audio" in `AGENTS.md`.
 
+- While the music plays the open card follows the playing row (closing it stops that until a block tap or the next Play); rules in `AGENTS.md` "Audio", tested in `test/audio.mjs` ("While the music plays...").
 - The beat map (`AUDIO.eights`) is in the page already, made from the song file on 2026-12-15. Michael has not yet
   confirmed by ear that loops start on count 1.
 - The song file is not in this repo and must never be committed (the repo is public). It is on the devbox at

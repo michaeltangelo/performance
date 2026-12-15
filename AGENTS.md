@@ -92,6 +92,16 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
 - A tap on a block while the music is paused never starts it: people tap blocks in class just to join a group and their
   phone must stay silent. While it plays, a tap that opens a card jumps to that stretch. Moving the playhead out of a
   looped stretch (scrub, another block) turns the loop off.
+- While the music plays, the open card is the section that plays (`follow()`, called from `frame()` and the `play` event;
+  reason: dancers studied one card while the music moved on, and its Play then restarted that section). (1) Following
+  starts at every Play (bar, card, lock screen) and at a block tap while playing (which jumps there). (2) The row under the
+  playhead becomes the open one (`cell`, `hi` as a tap sets them), also when none was open. (3) A stretch started with
+  lead-in spends one 8-count in the row before it: the card stays on the stretch's first row (`A.str`, set by every seek
+  to a stretch and each loop wrap). (4) Closing the card (tap its block, tap outside) stops following until a block is tapped
+  or Play is pressed after a pause; `follow()` sees "was open, now none" so the document-level listener is untouched.
+  (5) Paused: nothing follows. (6) Not while a focused input or textarea sits in `.drop.open` or `.d-edit`. (7) A card
+  that moves to another line scrolls it into view (`nearest`, smooth, after the 0.22 s open) only if the line that had the
+  card (or, with none open, the new line) was on screen; `.line` has a `scroll-margin` for the timer bar and the player.
 - The file is fetched in the background into the Cache API (`performance-audio`) and played from a blob; if that fails,
   or Play is pressed first, it streams from `url`. A blob that will not play (an error, or nothing loaded 2.5 s after Play) falls back to streaming too (`stream()`). While the song
   plays the page holds a screen wake lock: a phone that locks stops the page, and the loop with it. `play()` is called straight inside the tap handler (iPhones).

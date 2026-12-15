@@ -218,6 +218,7 @@
 
   /* audio: the player bar at the bottom, the playhead in a block, practice controls in its card */
   body.has-ply .wrap { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+  body.has-ply .line { scroll-margin: calc(84px + env(safe-area-inset-top)) 0 calc(96px + env(safe-area-inset-bottom)); }  /* a followed card scrolls clear of the timer bar and the player */
   #ply { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; padding-bottom: env(safe-area-inset-bottom);
     background: var(--panel); box-shadow: 0 -12px 28px rgba(0, 0, 0, 0.5); }
   .ply-in { display: flex; align-items: center; gap: 10px; max-width: 600px; margin: 0 auto; padding: 12px 16px 10px; }
@@ -824,7 +825,7 @@ $("#main").addEventListener("click", e => {
     const i = +c.dataset.i;
     cell = cell === i ? null : i;
     hi = cell == null || c.dataset.mode === ALL ? null : c.dataset.mode;
-    if (cell === i && A.el && !A.el.paused) tapJump(i);  // music playing: follow the tap; paused: stay silent
+    if (cell === i && A.el && !A.el.paused) { if (tapJump(i)) { A.fol = A.had = true; follow(); } else A.fol = false; }  // music playing: jump there and follow again; paused: stay silent
   } else if (g) {
     const mode = g.parentElement.dataset.mode;
     group = group === mode ? null : mode;
@@ -854,7 +855,7 @@ $("#main").addEventListener("submit", e => {
 });
 
 /* ---------- audio: the song as a player (AUDIO.url; "" hides all of it) ---------- */
-const A = { el: null, loop: null, lead: false, rate: 1, blob: "", row: -2, cur: null, sig: "", tx: "", sec: "", p: "", msg: "", raf: 0, want: null };
+const A = { el: null, loop: null, lead: false, rate: 1, blob: "", row: -2, fol: false, had: false, str: null, cur: null, sig: "", tx: "", sec: "", p: "", msg: "", raf: 0, want: null };
 const P = {};  // the bar's elements
 const mmss = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
 const PLAY = svg("ico", '<path d="M4.5 2.5v11l9-5.5z" fill="currentColor"/>'), PAUSE = svg("ico", '<path d="M3.5 2.5h3.2v11H3.5zM9.3 2.5h3.2v11H9.3z" fill="currentColor" stroke="none"/>').replace("<svg", "<svg hidden");
@@ -915,8 +916,9 @@ function awake() {
     () => { if (A.wl === p) A.wl = null; });
 }
 function doze() { const p = A.wl; A.wl = null; if (p) p.then(l => l && l.release()).catch(() => {}); }
-function seek(t) {  // moving the playhead out of a loop turns the loop off
+function seek(t, a) {  // moving the playhead out of a loop turns the loop off; a: the first row of the stretch this starts (its lead-in belongs to it)
   const el = ready();
+  A.str = a == null ? null : { a, go: t };
   if (A.loop) { const w = win(A.loop); if (t < w.go - 0.05 || t >= w.t1) A.loop = null; }
   el.currentTime = t;
   if (el.readyState < 1) A.want = t;
@@ -926,17 +928,17 @@ function rate(r) {
   A.el.defaultPlaybackRate = A.el.playbackRate = A.rate = Math.round(Math.min(1, Math.max(0.5, r)) * 10) / 10;
   tick();
 }
-function tapJump(i) { const s = span(i); if (s) seek(win(s).go); }
+function tapJump(i) { const s = span(i); if (s) seek(win(s).go, s.a); return !!s; }
 function audioAct(b) {
   const el = A.el, k = b.dataset.ap, s = span(+b.closest(".ap").dataset.i);
   if (!s) return;
   const w = win(s), t = el.currentTime;
   if (k === "play") {
     if (!el.paused && t >= w.go - 0.05 && t < w.t1) el.pause();
-    else { seek(w.go); play(); }
+    else { seek(w.go, s.a); play(); }
   } else if (k === "loop") {
     if (A.loop && A.loop.a === s.a && A.loop.b === s.b) A.loop = null;
-    else { A.loop = s; if (t < w.go - 0.05 || t >= w.t1) seek(w.go); }
+    else { A.loop = s; if (t < w.go - 0.05 || t >= w.t1) seek(w.go, s.a); }
   } else if (k === "lead") A.lead = !A.lead;
   else rate(A.rate + (k === "faster" ? 0.1 : -0.1));
   tick();
@@ -944,7 +946,22 @@ function audioAct(b) {
 // Loop: back to its start (or lead-in) when its end is reached.
 function wrap() {
   const el = A.el;
-  if (A.loop && !el.paused) { const w = win(A.loop); if (el.currentTime >= w.t1 - 0.02) el.currentTime = w.go; }
+  if (A.loop && !el.paused) { const w = win(A.loop); if (el.currentTime >= w.t1 - 0.02) { el.currentTime = w.go; A.str = { a: A.loop.a, go: w.go }; } }
+}
+// While the song plays (and the dancer has not closed the card) the open card is the row under the playhead, so a dancer never studies
+// one section while the music is in another. The lead-in of a stretch just started counts as its first row. Free when the row is unchanged.
+function follow() {
+  if (!A.fol || A.el.paused) return;
+  if (cell == null) { if (A.had) { A.fol = false; return; } } else A.had = true;  // a card was open and now none is: the dancer closed it
+  const R = model.rows, t = A.el.currentTime, st = A.str, k = st && R[st.a] && t < R[st.a].as && t >= st.go - 0.05 ? st.a : A.row;
+  if (k < 0 || k === cell) return;
+  const f = document.activeElement;
+  if (f && f.matches("input, textarea") && f.closest(".drop.open, .d-edit")) return;  // typing: never move the card
+  const line = n => $(`.line[data-l="${R[n].line}"]`), to = line(k), from = cell == null ? to : line(cell);
+  const r = from.getBoundingClientRect(), look = (cell == null || from !== to) && r.bottom > 0 && r.top < innerHeight;  // only follow the eye: not when the dancer scrolled away
+  cell = k; hi = R[k].Mode === ALL ? null : R[k].Mode; A.had = true;
+  apply();
+  if (look) setTimeout(() => to.scrollIntoView({ block: "nearest", behavior: "smooth" }), 240);  // after the card's 0.22 s opening
 }
 // The card's practice row is made once per card and changed in place, so a tapped button never leaves the page.
 function apRow(card, r) {
@@ -990,7 +1007,7 @@ function paintA() {
 }
 function frame() {
   A.raf = 0;
-  wrap(); paintA();
+  wrap(); paintA(); follow();
   if (!A.el.paused) A.raf = requestAnimationFrame(frame);
 }
 // Fetch the song once into the Cache API and play a blob of it, so seeking is instant and later visits work with no signal.
@@ -1028,6 +1045,7 @@ function setupAudio() {
   for (const n of ["pointerup", "pointercancel"]) P.s.addEventListener(n, () => { drag = false; P.s.classList.remove("drag"); });
   P.s.addEventListener("keydown", e => { const d = { ArrowLeft: -5, ArrowRight: 5 }[e.key]; if (d) { e.preventDefault(); seek(Math.max(0, Math.min(dur(), el.currentTime + d))); } });
   ev("play", () => {
+    A.fol = true; A.had = false; follow();  // Play (bar, card, lock screen) starts following; pausing and playing again brings back a closed card
     if (!A.raf) A.raf = requestAnimationFrame(frame);
     awake();
     if (navigator.mediaSession && !A.ms) { A.ms = 1;
@@ -1039,7 +1057,7 @@ function setupAudio() {
   ev("pause", doze);
   document.addEventListener("visibilitychange", awake);
   ev("timeupdate", wrap);
-  ev("ended", () => { if (A.loop) { el.currentTime = win(A.loop).go; play(); } else el.currentTime = 0; tick(); });
+  ev("ended", () => { if (A.loop) { const w = win(A.loop); el.currentTime = w.go; A.str = { a: A.loop.a, go: w.go }; play(); } else el.currentTime = 0; tick(); });
   ev("error", () => { if (!stream()) say("Can't load the song"); });
   fetchSong();
   paintA();

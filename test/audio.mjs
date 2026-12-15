@@ -68,7 +68,7 @@ const shot = async (p, file) => {
   return p.page.screenshot({ path: `${OUT}/a-${file}.png` });
 };
 const now = p => p.page.evaluate(() => A.el.currentTime);
-const rows = p => p.page.evaluate(() => model.rows.map(r => ({ i: r.i, mode: r.Mode, n: r.n, as: r.as, ae: r.ae, s: r.s, e: r.e, sec: r.Section })));
+const rows = p => p.page.evaluate(() => model.rows.map(r => ({ i: r.i, mode: r.Mode, n: r.n, as: r.as, ae: r.ae, s: r.s, e: r.e, sec: r.Section, line: r.line, lineName: r.lineName })));
 const click = (p, sel) => p.page.click(sel);
 const cellSel = i => `.cell[data-i="${i}"]`;
 const open = async (p, i) => { if (await p.page.getAttribute(cellSel(i), "aria-expanded") !== "true") await click(p, cellSel(i)); await p.page.waitForSelector(".drop.open .ap:not([hidden])"); await sleep(260); };
@@ -111,7 +111,7 @@ ok(await m.page.evaluate(() => Math.abs(document.querySelector("#ply").getBoundi
 await shot(m, "bar-idle-390");
 
 // pick blocks from the page's own rows
-const solo = R.filter(r => r.mode !== "All Skate").map(r => ({ r, s: stretch(R, r.i, eights) })).filter(x => x.r.i < R.length - 1);
+const solo = R.filter(r => r.mode !== "All Skate").map(r => ({ r, s: stretch(R, r.i, eights) })).filter(x => x.r.i < R.length - 1 && x.s.a === x.r.i);  // first rows of stretches: the open card follows the music to a stretch's first row
 const short = solo.reduce((a, b) => b.s.t1 - b.s.t0 < a.s.t1 - a.s.t0 ? b : a);
 const other = solo.find(x => x.s.a !== short.s.a && x.s.t0 > 5 && x.s.t0 < 60);
 const S = short.s, O = other.s;
@@ -228,8 +228,7 @@ else {
 }
 
 step("Taps on the bar and outside");
-// the page's own outside-tap listener may not be in this build yet, so stand one in
-await m.page.evaluate(() => document.addEventListener("click", e => { if (!e.target.closest(".card, .cell, #ply-nothing")) { cell = null; hi = null; apply(); } }));
+await m.page.waitForSelector(".drop.open");
 await click(m, "#ply-rate"); await click(m, ".ply-t"); await click(m, ".ply-go"); await click(m, ".ply-go");
 ok(await m.page.$eval(".drop.open", () => true).catch(() => false), "taps on the bar leave the open card open");
 await click(m, ap(m, "lead")); await click(m, ap(m, "lead"));
@@ -238,6 +237,207 @@ await click(m, "h1");
 ok(await m.page.$eval(".drop.open", () => true).catch(() => false) === false, "(control: a tap on the title does close it)");
 ok(await m.page.evaluate(() => A.el.paused === false), "closing a card does not stop the music");
 await click(m, ".ply-go");
+await m.page.waitForFunction(() => A.el.paused);
+
+/* ---------- the open card follows the music ---------- */
+step("While the music plays, the open card is the section that plays");
+{
+  const fo = await phone("follow", { audio: { url, eights } });
+  await until(fo, () => A.blob !== "");
+  await fo.page.evaluate(() => { window.__sv = 0; const o = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function (...a) { __sv++; return o.apply(this, a); }; });
+  const RR = await rows(fo);
+  const sameI = RR.findIndex((r, i) => i >= 1 && RR[i + 1] && r.line === RR[i + 1].line);
+  const crossI = RR.findIndex((r, i) => i >= 3 && RR[i + 1] && r.line !== RR[i + 1].line);
+  console.log(`  (same-line pair: rows ${sameI},${sameI + 1}; line change after row ${crossI})`);
+  const seekTo = t => fo.page.evaluate(t => { A.el.currentTime = t; }, t);
+  const cellNow = () => fo.page.evaluate(() => cell);
+  const openCount = () => fo.page.$$eval(".drop.open", e => e.filter(d => d.closest(".line")).length);
+  const isPlaying = () => fo.page.evaluate(() => !A.el.paused);
+  const label = () => fo.page.textContent(".drop.open .ap [data-ap=play] span");
+
+  // 1. Play on the bar with no card open opens the card of the row that plays
+  ok(await openCount() === 0 && await cellNow() === null, "no card is open to begin with");
+  await seekTo(RR[sameI].as + 0.3);
+  await click(fo, ".ply-go");
+  ok(await until(fo, i => cell === i && !!document.querySelector(".drop.open .ap:not([hidden])"), sameI) >= 0, `bar Play with none open opens the card of the playing row (${sameI})`);
+  await sleep(300);
+  ok(await fo.page.getAttribute(cellSel(sameI), "aria-expanded") === "true" && await openCount() === 1, "and only that card is open");
+  ok(await label() === "Pause", "its Play button reads Pause (8)");
+
+  // 2. follows across rows, in a line and across lines
+  await seekTo(RR[sameI].ae - 0.35);
+  ok(await until(fo, i => cell === i, sameI + 1, 3000) >= 0, `the card moves on to the next row (${sameI + 1}) by itself, in the same line`);
+  ok(await fo.page.getAttribute(cellSel(sameI), "aria-expanded") === "false" && await openCount() === 1, "the old card closes");
+  ok(await fo.page.evaluate(() => hi === (model.rows[cell].Mode === ALL ? null : model.rows[cell].Mode)), "and the colour highlight follows it");
+  ok(await label() === "Pause", "the Play button on the new card reads Pause");
+  await seekTo(RR[crossI].ae - 0.35);
+  ok(await until(fo, i => cell === i, crossI, 3000) >= 0, "seeking on to a row elsewhere moves the card there");
+  await seekTo(RR[crossI].ae - 0.35);
+  await sleep(100);
+  ok(await until(fo, i => cell === i, crossI + 1, 3000) >= 0 && await fo.page.evaluate(([a, b]) => model.rows[a].line !== model.rows[b].line, [crossI, crossI + 1]), `and across a line change (${crossI} to ${crossI + 1})`);
+  ok(await isPlaying(), "the music kept playing");
+
+  // 4. closing the card: tapping its block, then tapping outside
+  const c = await cellNow(), t0 = await now(fo);
+  await click(fo, cellSel(c)); await sleep(250);
+  ok(await openCount() === 0 && await isPlaying() && await now(fo) >= t0 && await now(fo) < t0 + 1.5, "tapping the playing block only closes its card: the music plays on, nothing restarts");
+  await seekTo(RR[c].ae - 0.2); await sleep(900);
+  ok(await openCount() === 0 && await cellNow() === null, "it stays closed when the music reaches the next row (following stopped)");
+  ok(await until(fo, () => cell === null, null, 100) >= 0 && await fo.page.evaluate(() => A.fol === false), "the page knows it stopped following");
+
+  // 3. tapping a block while it plays jumps there and follows again; tapping outside then closes
+  await click(fo, cellSel(S.a));
+  ok(await until(fo, ([a, b]) => A.el.currentTime >= a && A.el.currentTime < b, [S.t0, S.t0 + 1.5]) >= 0 && await cellNow() === S.a && await isPlaying(), "tapping a block while playing jumps to it, opens its card, keeps playing");
+  await seekTo(RR[S.a].ae - 0.3);
+  ok(await until(fo, i => cell === i, S.a + 1, 3000) >= 0, "and the card follows from there again");
+  await click(fo, "h1"); await sleep(250);
+  ok(await openCount() === 0 && await isPlaying(), "a tap outside closes the card (the page's own listener) and the music plays on");
+  await seekTo(RR[S.a + 1].ae - 0.2); await sleep(900);
+  ok(await openCount() === 0, "it stays closed when the music reaches the next row");
+  await click(fo, cellSel(O.a));
+  ok(await until(fo, ([a, b]) => A.el.currentTime >= a && A.el.currentTime < b, [O.t0, O.t0 + 1.5]) >= 0 && await cellNow() === O.a, "a tap on a block jumps and follows again after the outside tap, too");
+  await seekTo(RR[O.a].ae - 0.3);
+  ok(await until(fo, i => cell === i, O.a + 1, 3000) >= 0, "and it follows");
+
+  // 5. paused: nothing follows, taps open cards and never move or start the music
+  await click(fo, ".ply-go");
+  await fo.page.waitForFunction(() => A.el.paused);
+  const tp = await now(fo);
+  await click(fo, cellSel(O.a)); await sleep(150);
+  await click(fo, cellSel(S.a)); await sleep(300);
+  ok(await cellNow() === S.a && await fo.page.getAttribute(cellSel(S.a), "aria-expanded") === "true", "paused: tapping blocks opens their cards");
+  ok(!(await isPlaying()) && await now(fo) === tp, "and never moves or starts the music");
+  await seekTo(RR[crossI].as + 0.2); await sleep(700);
+  ok(await cellNow() === S.a, "paused: moving the playhead does not move the card");
+  await click(fo, cellSel(S.a)); await sleep(250);
+  ok(await openCount() === 0, "(a card closed while paused)");
+  await click(fo, ".ply-go");
+  ok(await until(fo, i => cell === i, crossI, 3000) >= 0, "pressing Play again opens the card of the playing row");
+  await click(fo, ".ply-go");
+  await fo.page.waitForFunction(() => A.el.paused);
+
+  // 6. typing in a field of the open card, or in a description editor: the card stays
+  await seekTo(RR[sameI].as + 0.4);
+  await click(fo, ".ply-go");
+  await until(fo, i => cell === i, sameI, 3000);
+  await sleep(300);
+  await fo.page.evaluate(() => { const i = document.createElement("input"); i.id = "typing"; document.querySelector(".drop.open .card").appendChild(i); i.focus(); });
+  await seekTo(RR[sameI + 1].as + 0.3); await sleep(700);
+  ok(await cellNow() === sameI, "a focused field in the open card keeps the card where it is");
+  await fo.page.evaluate(() => document.querySelector("#typing").blur());
+  ok(await until(fo, i => cell === i, sameI + 1, 3000) >= 0, "and it catches up when the field loses focus");
+  await fo.page.evaluate(() => { const f = document.createElement("form"); f.className = "d-edit"; f.innerHTML = "<textarea id='typing2'></textarea>"; document.querySelector(".line").appendChild(f); document.querySelector("#typing2").focus(); });
+  await seekTo(RR[sameI + 1].ae + 0.3); await sleep(700);
+  ok(await cellNow() === sameI + 1, "a focused description editor keeps the card where it is");
+  await fo.page.evaluate(() => { document.querySelector("#typing2").blur(); document.querySelector(".d-edit").remove(); document.querySelector("#typing")?.remove(); });
+  ok(await until(fo, i => cell === i, sameI + 2, 3000) >= 0, "and it catches up when the editor loses focus");
+  await click(fo, ".ply-go");
+  await fo.page.waitForFunction(() => A.el.paused);
+
+  // 7. scrolling: the new line comes into view if the old one was on screen
+  const lineTop = i => fo.page.evaluate(i => document.querySelector(`.line[data-l="${model.rows[i].line}"]`).getBoundingClientRect().top, i);
+  const lineBox = i => fo.page.evaluate(i => { const r = document.querySelector(`.line[data-l="${model.rows[i].line}"]`).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, ply: document.querySelector("#ply").getBoundingClientRect().top }; }, i);
+  await click(fo, cellSel(crossI)); await sleep(300);
+  await fo.page.evaluate(async i => { const t = document.querySelector(`.line[data-l="${model.rows[i].line}"]`).getBoundingClientRect().top; scrollBy(0, t - innerHeight * 0.55); __sv = 0; }, crossI);
+  await sleep(150);
+  await seekTo(RR[crossI].ae - 0.4);
+  await click(fo, ".ply-go");
+  ok(await until(fo, i => cell === i, crossI + 1, 3000) >= 0, "(a card follows into the next line, which starts below the fold)");
+  await sleep(900);
+  const bx = await lineBox(crossI + 1);
+  ok(await fo.page.evaluate(() => __sv) === 1 && bx.top >= 0 && bx.bottom <= bx.ply + 1, `the new line is scrolled into view, clear of the player bar (line ${Math.round(bx.top)}-${Math.round(bx.bottom)}, bar at ${Math.round(bx.ply)})`);
+  await click(fo, ".ply-go");
+  await fo.page.waitForFunction(() => A.el.paused);
+  // scrolled away: the old line is off screen, so the page stays where the dancer put it
+  await fo.page.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); __sv = 0; });
+  await sleep(200);
+  const away = await fo.page.evaluate(i => { const r = document.querySelector(`.line[data-l="${model.rows[i].line}"]`).getBoundingClientRect(); return r.bottom <= 0 || r.top >= innerHeight; }, crossI + 1);
+  ok(away, "(the line with the card is off screen)");
+  const fy = await fo.page.evaluate(() => document.querySelector("footer").getBoundingClientRect().top);
+  await seekTo(RR[crossI + 1].ae - 0.4);
+  await click(fo, ".ply-go");
+  const moved = await until(fo, i => cell === i, crossI + 2, 3000) >= 0;
+  await sleep(900);
+  ok(moved && await fo.page.evaluate(() => __sv) === 0 && near(await fo.page.evaluate(() => document.querySelector("footer").getBoundingClientRect().top), fy, 2), "the card moved on but the page did not scroll");
+  // no card open and the next line partly visible: it comes into view
+  await click(fo, ".ply-go");
+  await fo.page.waitForFunction(() => A.el.paused);
+  await click(fo, "h1"); await sleep(300);
+  const y = RR.findIndex((r, i) => i > crossI + 3 && RR[i - 1].line !== r.line);
+  await fo.page.evaluate(i => { const t = document.querySelector(`.line[data-l="${model.rows[i].line}"]`).getBoundingClientRect().top; scrollBy(0, t - (innerHeight - 50)); __sv = 0; }, y);
+  await sleep(150);
+  await seekTo(RR[y].as + 0.3);
+  await click(fo, ".ply-go");
+  ok(await until(fo, i => cell === i, y, 3000) >= 0, "(Play with no card open, the playing line half on screen)");
+  await sleep(900);
+  const by = await lineBox(y);
+  ok(await fo.page.evaluate(() => __sv) === 1 && by.top >= 0 && by.bottom <= by.ply + 1, `the line scrolls fully into view (line ${Math.round(by.top)}-${Math.round(by.bottom)}, bar at ${Math.round(by.ply)})`);
+  await click(fo, ".ply-go");
+  await fo.page.waitForFunction(() => A.el.paused);
+
+  // 8. loop, speed and lead-in show on whichever card is open
+  const SJr = RR.filter(r => r.mode === "Solo Jazz 2");
+  if (SJr.length >= 3) {
+    const SJ = stretch(RR, SJr[0].i, eights);
+    await fo.page.evaluate(() => window.scrollTo(0, 0));
+    await click(fo, cellSel(SJ.a)); await fo.page.waitForSelector(".drop.open .ap:not([hidden])"); await sleep(300);
+    await click(fo, ap(fo, "loop")); await click(fo, ap(fo, "slower")); await click(fo, ap(fo, "slower")); await click(fo, ap(fo, "lead"));
+    await click(fo, ap(fo, "play"));
+    for (const r of SJr.slice(1)) {
+      await seekTo(r.as + 0.4);
+      await until(fo, i => cell === i, r.i, 3000);
+      await sleep(150);
+      ok(await fo.page.getAttribute(ap(fo, "loop"), "aria-pressed") === "true" && await fo.page.getAttribute(ap(fo, "lead"), "aria-pressed") === "true" && await fo.page.textContent(".drop.open .stp b") === "80%" && await label() === "Pause",
+        `Solo Jazz 2 row ${r.i}: its card shows Loop on, Lead-in on, 80%, Pause`);
+    }
+    await click(fo, ap(fo, "loop")); await click(fo, ap(fo, "lead")); await click(fo, ap(fo, "faster")); await click(fo, ap(fo, "faster"));
+    await click(fo, ".ply-go");
+    await fo.page.waitForFunction(() => A.el.paused);
+  } else ok(false, "the Sheet has three Solo Jazz 2 rows");
+
+  // 3. lead-in: the card stays on the stretch, not on the row before it, through the lead-in (and through each loop)
+  step("The card stays on the stretch during its lead-in");
+  ok(S.a > 0, `(the short stretch starts at row ${S.a}, after row ${S.a - 1})`);
+  await fo.page.evaluate(() => window.scrollTo(0, 0));
+  await click(fo, cellSel(S.a)); await fo.page.waitForSelector(".drop.open .ap:not([hidden])"); await sleep(300);
+  await click(fo, ap(fo, "lead")); await click(fo, ap(fo, "loop"));
+  await fo.page.evaluate(([a, t0]) => {
+    window.__log = []; window.__lead = { n: 0, bad: 0 };
+    let last; const f = () => { if (cell !== last) { last = cell; __log.push(cell); }
+      if (!A.el.paused && A.el.currentTime < t0 - 0.15 && A.el.currentTime > t0 - 2) { __lead.n++; if (cell !== a) __lead.bad++; }
+      requestAnimationFrame(f); }; f();
+  }, [S.a, S.t0]);
+  await click(fo, ap(fo, "play"));
+  await sleep((S.t1 - S.lead) * 1000 * 2 + 1500);
+  const lg = await fo.page.evaluate(() => ({ log: __log, lead: __lead }));
+  ok(lg.lead.n > 20 && lg.lead.bad === 0, `during the lead-in the card is on the stretch's first row (${lg.lead.n} frames checked, ${lg.lead.bad} elsewhere)`);
+  ok(!lg.log.includes(S.a - 1), "the previous row's card never flashed up, on the first play or on a repeat");
+  await click(fo, ap(fo, "loop")); await click(fo, ap(fo, "lead"));
+  await click(fo, ".ply-go");
+  await fo.ctx.close();
+}
+
+/* ---------- a followed card on a late line, clear of the bar ---------- */
+for (const width of [390, 320]) {
+  step(`A followed card on Chorus 4 at ${width} px`);
+  const v = await phone("late" + width, { width, height: 700, audio: { url, eights } });
+  await until(v, () => A.blob !== "");
+  const RV = await rows(v);
+  const c4 = RV.find(r => r.lineName === "Chorus 4");
+  if (!c4) { ok(false, "the Sheet has a Chorus 4"); await v.ctx.close(); continue; }
+  const prev = c4.i - 1;
+  await click(v, cellSel(prev)); await v.page.waitForSelector(".drop.open .ap:not([hidden])"); await sleep(300);
+  await v.page.evaluate(i => { const t = document.querySelector(`.line[data-l="${model.rows[i].line}"]`).getBoundingClientRect().top; scrollBy(0, t - innerHeight * 0.5); }, prev);
+  await sleep(150);
+  await v.page.evaluate(t => { A.el.currentTime = t; }, RV[prev].ae - 0.5);
+  await click(v, ".ply-go");
+  ok(await until(v, i => cell === i, c4.i, 4000) >= 0, "the card follows the music into Chorus 4");
+  await sleep(1100);
+  const q = await v.page.evaluate(i => { const r = document.querySelector(`.line[data-l="${model.rows[i].line}"]`).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, ply: document.querySelector("#ply").getBoundingClientRect().top, sx: document.documentElement.scrollWidth <= innerWidth }; }, c4.i);
+  ok(q.top >= 0 && q.bottom <= q.ply + 1 && q.sx, `the line sits between the top of the screen and the player bar (${Math.round(q.top)}-${Math.round(q.bottom)} of ${Math.round(q.ply)}), no sideways scroll`);
+  await v.page.screenshot({ path: `${OUT}/a-followed-chorus4-${width}.png` });
+  await v.ctx.close();
+}
 
 step("Same page, offline, the song comes from the cache");
 const m2 = await phone("offline", { ctx: m.ctx, audio: { url, eights }, route: "**/click.wav" });
