@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b0b0d">
-<title>Performance Day</title>
+<title>Malaysia Performance Session</title>
 <style>
   :root {
     --bg: #0b0b0d; --panel: #16161a; --cell: #23232a; --line: #26262d;
@@ -26,18 +26,18 @@
   .label { font-size: 11px; font-weight: 600; letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted); margin: 0; }
 
   /* header */
-  h1 { font-size: clamp(1.9rem, 9vw, 2.75rem); line-height: 1.05; letter-spacing: -0.035em; font-weight: 700; margin: 0; }
+  h1 { font-size: clamp(1.7rem, 7.6vw, 2.6rem); line-height: 1.08; letter-spacing: -0.03em; font-weight: 700; margin: 0; text-wrap: balance; }
+  h1 span { display: block; margin-top: 8px; font-size: max(0.5em, 1.05rem); line-height: 1.3; letter-spacing: -0.01em; font-weight: 500; color: #c4c4ce; }
   h2 { font-size: 1.15rem; line-height: 1.2; letter-spacing: -0.01em; font-weight: 650; margin: 0; }
-  .song { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin: 10px 0 0; }
+  .song { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin: 18px 0 0; }
   .song b { font-size: 1.05rem; font-weight: 650; }
   .song span { font-size: 0.93rem; color: var(--muted); }
-  .stats { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
-  #stats { display: contents; }
-  .stats i, .stats a { font-size: 12px; font-style: normal; color: var(--muted); border: 1px solid var(--line); border-radius: 999px;
-    padding: 3px 11px; font-variant-numeric: tabular-nums; text-decoration: none; }
-  .stats a { color: var(--ink); border-color: #3a3a44; }
-  .stats a::after { content: " ↗"; color: var(--muted); }
-  @media (hover: hover) { .stats a:hover { border-color: var(--muted); } }
+  .listen { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 8px; margin: 14px 0 0; }
+  .listen a { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 13px; border-radius: 999px;
+    background: var(--panel); border: 1px solid #32323b; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; }
+  .listen svg { width: 20px; height: 20px; flex: none; }
+  #stats { margin-left: 4px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  @media (hover: hover) { .listen a:hover { border-color: var(--muted); } }
 
   /* song map: one line per chorus, block width = counts */
   .cols { margin-top: 26px; }
@@ -87,21 +87,14 @@
   .g-row .t { font-size: 13px; line-height: 22px; color: var(--muted); }
   .chev { width: 14px; height: 14px; flex: none; color: var(--faint); transition: transform 0.2s; }
   .g-row .chev { margin-top: 4px; }
-  [aria-expanded="true"] .chev, details[open] .chev { transform: rotate(180deg); }
+  [aria-expanded="true"] .chev { transform: rotate(180deg); }
   .track { display: block; position: relative; height: 3px; border-radius: 2px; background: var(--line); margin-top: 11px; }
   .track i { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 2px; background: var(--c); }
   .g-more { padding: 0 0 13px; font-size: 13px; color: var(--muted); }
   .g-more p { margin: 4px 0 0; }
 
-  /* notes + footer */
-  details { margin-top: 36px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  summary { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; cursor: pointer; list-style: none; }
-  summary::-webkit-details-marker { display: none; }
-  .notes { padding-bottom: 6px; font-size: 14px; color: var(--muted); }
-  .notes ul { margin: 0 0 12px; padding-left: 18px; }
-  .notes li + li { margin-top: 4px; }
-  .notes p { margin: 0 0 12px; }
-  footer { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 22px; font-size: 12px; color: var(--faint); }
+  /* footer */
+  footer { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 44px; font-size: 12px; color: var(--faint); }
   footer a, footer button { color: var(--muted); text-decoration: none; }
   footer > :first-child { margin-right: auto; }
   @media (hover: hover) { footer a:hover, footer button:hover { color: var(--ink); } }
@@ -125,12 +118,16 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Performance Day</h1>
+    <h1>Malaysia Performance Session <span>w/ Michael &amp; Natasha</span></h1>
     <p class="song"><b id="title"></b><span id="sub"></span></p>
-    <div class="stats">
+    <div class="listen">
+      <a href="https://open.spotify.com/track/1DaY7a6D3JaZf9I7U6hpqe" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1ed760" d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+        Spotify</a>
+      <a href="https://www.youtube.com/watch?v=CD7DAhUwzSc" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f00" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814z"/><path fill="#fff" d="M9.545 15.568V8.432L15.818 12z"/></svg>
+        YouTube</a>
       <span id="stats"></span>
-      <a href="https://open.spotify.com/track/1DaY7a6D3JaZf9I7U6hpqe" target="_blank" rel="noopener">Spotify</a>
-      <a href="https://www.youtube.com/watch?v=CD7DAhUwzSc" target="_blank" rel="noopener">YouTube</a>
     </div>
   </header>
   <main id="main"><div class="cols"><div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></div></main>
@@ -215,11 +212,10 @@ async function load() {
   busy = true;
   $("#updated").textContent = model ? "Updating…" : "Loading…";
   try {
-    const [intro, song, cast, castIntro] = await Promise.all([
-      getRows(TABS.song, "A1:A3"), getRows(TABS.song, "A5:F"),
-      getRows(TABS.casting, "A4:G"), getRows(TABS.casting, "A1:A2"),
+    const [intro, song, cast] = await Promise.all([
+      getRows(TABS.song, "A1:A2"), getRows(TABS.song, "A5:F"), getRows(TABS.casting, "A4:G"),
     ]);
-    const data = { intro: intro.map(r => r[0] || ""), song: toObjects(song), cast: toObjects(cast), castNote: (castIntro[1] || [])[0] || "" };
+    const data = { intro: intro.map(r => r[0] || ""), song: toObjects(song), cast: toObjects(cast) };
     if (!data.song.length) throw new Error("The song tab is empty");
     const at = Date.now();
     try { localStorage.setItem(CACHE, JSON.stringify({ at, data })); } catch {}
@@ -276,7 +272,7 @@ function show(data, at) {
   $("#sub").textContent = artist.join("·").trim();
   const bpm = /(\d+)\s*BPM/i.exec(model.intro[1] || "");
   const last = model.rows[model.rows.length - 1];
-  $("#stats").innerHTML = [bpm && bpm[1] + " BPM", last && last.End].filter(Boolean).map(s => `<i>${esc(s)}</i>`).join("");
+  $("#stats").textContent = [bpm && bpm[1] + " BPM", last && last.End].filter(Boolean).join(" · ");
 
   const map = model.lines.map(l => `<div class="line" data-l="${l.i}">
       <div class="line-head"><span class="label">${esc(l.name)}</span><span class="t">${esc(l.start)}</span></div>
@@ -304,12 +300,6 @@ function show(data, at) {
     </div>`;
   }).join("");
 
-  const bullets = (model.intro[1] || "").split(" · ").map(s => s.trim()).filter(Boolean);
-  const paras = [model.intro[2], model.castNote].filter(Boolean);
-  const notes = bullets.length || paras.length ? `<details><summary><span class="label">Notes</span>${CHEV}</summary><div class="notes">
-      ${bullets.length ? `<ul>${bullets.map(b => `<li>${esc(b)}</li>`).join("")}</ul>` : ""}${paras.map(p => `<p>${esc(p)}</p>`).join("")}
-    </div></details>` : "";
-
   $("#main").innerHTML = `<div class="cols">
       <section aria-label="Song map">
         <div class="key"><i></i><span>${ALL} · everyone</span><span>Tap a block</span></div>
@@ -319,7 +309,7 @@ function show(data, at) {
         <div class="cast-head"><h2>Spotlights</h2>${anyCast ? "" : "<span>No names yet</span>"}</div>
         ${cast}
       </section>` : ""}
-    </div>${notes}`;
+    </div>`;
   apply();
   fit();
 }
