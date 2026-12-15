@@ -66,6 +66,8 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
   page needs network access to Google to show data.
 - Live features: run the database emulator and the end-to-end test. On 127.0.0.1 only, `?emu=9000` makes the page
   talk to the emulator on that port (the admin link there is `#admin=emu`), and `?emu=off` switches live off.
+  Without either, a local page talks to the real database, like the deployed one: use `?emu=off` when you only
+  want the map.
 
   ```
   firebase emulators:start --only database --project demo-performance   # needs Java
