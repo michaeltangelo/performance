@@ -42,7 +42,7 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
 - A person is their name: the id is `slug()` of what they typed, so the same name on two phones is one person.
   Group ids are `slug()` of the Sheet's group name ("Spotlight 3" is `spotlight-3`).
 - Join flow (`#join` dialog, `ask()` and friends): opens on a first visit with live on. Step 1 is the welcome (a row of
-  hopping avatars, the song title from the Sheet) with the name field; step 2 is the avatar grid; step 3 is "You're in,
+  hopping avatars) with the name field; step 2 is the avatar grid; step 3 is "You're in,
   Ana!" and closes itself. A name already in `/live/people` gets "Welcome back" with its avatar preselected; tapping
   "Surprise me" with nothing picked stores a random one. A name in `localStorage` skips the flow; tapping your name or
   avatar in the header reopens steps 1 and 2. "Just looking" stores an empty name so it is not asked again.

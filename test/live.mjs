@@ -75,7 +75,6 @@ step("Join flow: new person");
 const ana = await phone("ana");
 await ana.page.waitForSelector(".cell");
 ok(await ana.page.isVisible("#join") && await stepOf(ana) === "hello", "first visit opens the welcome card");
-ok(await until(ana, () => /Let's dance to .+/.test(document.querySelector("#j-sub").textContent)) >= 0, "which names the song from the Sheet");
 ok(await ana.page.$$eval("#j-parade .av", e => e.length) === 5, "with a row of avatars");
 ok(await ana.page.evaluate(() => document.activeElement.id) === "j-in", "the name field is focused");
 await sleep(500);

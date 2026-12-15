@@ -287,7 +287,6 @@
   <div data-step="hello">
     <div class="parade" id="j-parade" aria-hidden="true"></div>
     <h2 id="j-h">Hey, welcome!</h2>
-    <p class="j-sub" id="j-sub"></p>
     <form id="j-name" novalidate>
       <label class="j-q" for="j-in">What's your name?</label>
       <input class="in" id="j-in" type="text" maxlength="30" placeholder="First name"
@@ -574,7 +573,6 @@ function show(data, at) {
   const [title, ...artist] = (model.intro[0] || "").split("·");
   $("#title").textContent = title.trim();
   $("#sub").textContent = artist.join("·").trim();
-  greet();
   const bpm = /(\d+)\s*BPM/i.exec(model.intro[1] || "");
   const last = model.rows[model.rows.length - 1];
   $("#stats").textContent = [bpm && bpm[1] + " BPM", last && last.End].filter(Boolean).join(" · ");
@@ -925,10 +923,6 @@ const J = { typed: "", avatar: null, change: false, timer: 0 };
 const randomAvatar = () => AVATARS[Math.floor(Math.random() * AVATARS.length)].id;
 const showStep = n => $$("#join [data-step]").forEach(el => { el.hidden = el.dataset.step !== n; });
 const myAvatar = () => me ? (live.people[me.id] || {}).avatar || me.avatar || null : null;
-function greet() {  // the song title, once the Sheet has loaded
-  const t = $("#title").textContent.trim();
-  $("#j-sub").textContent = t ? `Let's dance to ${t}.` : "Let's dance.";
-}
 function ask() {
   const d = $("#join");
   clearTimeout(J.timer);
@@ -937,9 +931,8 @@ function ask() {
   $("#j-in").value = me ? me.name : "";
   $("#j-in").removeAttribute("aria-invalid");
   $("#j-h").textContent = me ? "Your name" : "Hey, welcome!";
-  $("#j-parade").hidden = $("#j-sub").hidden = !!me;
+  $("#j-parade").hidden = !!me;
   $("#j-parade").innerHTML = ["durian", "teh-tarik", "tiger", "nasi-lemak", "rambutan"].map((id, i) => avatarSvg(AV.get(id), 52, `;--i:${i}`)).join("");
-  greet();
   $("#j-skip").textContent = store.get("name") == null ? "Just looking" : "Cancel";
   showStep("hello");
   if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
@@ -966,7 +959,7 @@ $("#j-name").addEventListener("submit", e => {
   J.typed = typed;
   if (back) J.avatar = known.avatar;
   $("#j-ah").textContent = back ? `Welcome back, ${name}!` : `Hi, ${name}!`;
-  $("#j-asub").textContent = back ? "Keep your buddy or pick a new one." : "Pick your buddy.";
+  $("#j-asub").textContent = back ? "Keep your avatar or pick a new one." : "Pick your avatar.";
   $("#j-picks").innerHTML = AVATARS.map(a => `<button type="button" class="pick" role="radio" data-av="${a.id}" aria-checked="false" aria-label="${a.name}">${avatarSvg(a, 60)}${a.name}</button>`).join("");
   pickAvatar(AV.has(J.avatar) ? J.avatar : null);
   showStep("avatar");
