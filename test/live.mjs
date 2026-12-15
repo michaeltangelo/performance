@@ -202,7 +202,9 @@ ok(await cardButton(ana).textContent() === "Leave", "the button turns into Leave
 await shot(ana, "03-card-joined");
 await cardButton(ana).click();
 ok(await whoIs(ben, "Spotlight 1", "Ben") >= 0, "leaving shows on the other phone");
-await ana.page.click(cellSel("Spotlight 1"));  // close the card
+ok(await ana.page.isVisible(".line .drop.open .card"), "the card stays open after Join and Leave");
+await ana.page.click("h1");
+ok(await until(ana, () => !document.querySelector(".drop.open") && !document.querySelector('.cell[aria-expanded="true"]')) >= 0, "a tap outside the card closes it");
 await ana.page.click('.group[data-mode="Spotlight 3"] .g-head');
 await ana.page.click('.group[data-mode="Spotlight 3"] .drop.open [data-claim]');
 ok(await whoIs(ben, "Spotlight 3", "Ana") >= 0, "joining from the Spotlights list works too");

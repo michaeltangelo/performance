@@ -110,6 +110,7 @@
   .drop { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.22s ease, visibility 0s 0.22s; }
   .drop.open { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
   .drop > div { overflow: hidden; min-height: 0; }
+  @media (hover: none) { body { cursor: pointer; } }  /* iOS only sends taps on plain page areas to the close-on-tap-outside listener with this */
   .card { margin-top: 10px; background: var(--panel); border-radius: 12px; padding: 12px 14px 13px; }
   .card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
   .who { display: flex; align-items: flex-start; gap: 8px; font-weight: 650; }
@@ -312,9 +313,9 @@
     <div class="parade" id="j-parade" aria-hidden="true"></div>
     <h2 id="j-h">Hey, welcome!</h2>
     <form id="j-name" novalidate>
-      <label class="j-q" for="j-in">What's your name?</label>
-      <input class="in" id="j-in" type="text" maxlength="30" placeholder="First name"
-        autocomplete="given-name" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next">
+      <label class="j-q" for="j-in">What should we call you?</label>
+      <input class="in" id="j-in" type="text" maxlength="30" placeholder="e.g. DJ Raj Mahal"
+        autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next">
       <button type="submit" class="go" id="j-next">Next</button>
       <button type="button" class="quiet" id="j-skip">Just looking</button>
     </form>
@@ -781,6 +782,14 @@ $("#main").addEventListener("click", e => {
     hi = group;
   } else if (e.target.closest("#retry")) return load();
   else return;
+  apply();
+});
+// A tap anywhere outside the open dropdown closes it (in the map and in the Spotlights list).
+// A button that re-rendered itself (Join, Leave, a chip) is detached by the time its click gets here: not outside.
+// The admin tools and the timer bar don't count either, so an admin can check People with a card open.
+document.addEventListener("click", e => {
+  if ((cell == null && group == null) || !e.target.isConnected || e.target.closest(".drop, .cell, .g-head, [data-desc], .d-edit, dialog, #admin, #timer")) return;
+  cell = group = hi = null;
   apply();
 });
 $("#main").addEventListener("keydown", e => {
