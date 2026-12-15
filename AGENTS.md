@@ -38,7 +38,12 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
   the database is unreachable, the page stays a read-only map and the footer says "Names offline".
 - Everything is under `/live`: `people/<id>` (`name`, `avatar`, and `conns/<key>: true` for each open page, removed by the
   database when the phone drops off), `claims/<group>/<person id>` (time joined, which is the display order),
-  `timer` (`end` in database time and `len`, both ms) and `locked`.
+  `timer` (`end` in database time and `len`, both ms), `msg` (`text`, at most 140 characters, and `at`, database
+  time) and `locked`.
+- Timer bar (sticky at the top): the admin has +1 min and End, which sets the end to now so every phone shows
+  "Time's up" and buzzes; once it is up the button is Clear. The admin's message (Timer dropdown, "Message to
+  everyone") shows in the same bar, under the countdown or on its own, until the admin removes it with its ×. A
+  phone that is open when a message arrives flashes it and buzzes; one that loads later just shows it.
 - A person is their name: the id is `slug()` of what they typed, so the same name on two phones is one person.
   Group ids are `slug()` of the Sheet's group name ("Spotlight 3" is `spotlight-3`).
 - Join flow (`#join` dialog, `ask()` and friends): opens on a first visit with live on. Step 1 is the welcome (a row of

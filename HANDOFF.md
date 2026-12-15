@@ -8,7 +8,8 @@ Last updated 2026-12-15. The class is on 2026-12-16, evening Malaysia time (abou
   (region `asia-southeast1`, Michael's Google account, free plan). The rules in `database.rules.json` are deployed.
 - On the page: the join flow (welcome and name, pick one of 12 Malaysian avatars, "You're in"), Join / Leave on
   the colored blocks and in the Spotlights list, names and avatars from the database, the admin link (people,
-  add and remove names, lock, clear) and the shared timer.
+  add and remove names, lock, clear), the shared timer, and (added 2026-12-15, afternoon) End to finish the timer
+  early and a message to everyone in the timer bar.
 - Checked on 2026-12-15 on the deployed page with headless Chromium, three browsers at once (two dancers and the
   admin with the real code): join and leave, admin add and remove, lock, timer start, +1 min, stop and
   "Time's up", a phone going offline, clear everything. The database was left empty afterwards.
