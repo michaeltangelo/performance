@@ -44,7 +44,7 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
   Ana!" and closes itself. A name already in `/live/people` gets "Welcome back" with its avatar preselected; tapping
   "Surprise me" with nothing picked stores a random one. A name in `localStorage` skips the flow; tapping your name or
   avatar in the header reopens steps 1 and 2. "Just looking" stores an empty name so it is not asked again.
-- Avatars: the 12 in the `AVATARS` array (id, name, color, inline SVG; the ids are what the database stores in
+- Avatars: the 12 Malaysian-themed ones (durian, rambutan, teh tarik, hornbill, ...) in the `AVATARS` array (id, name, color, inline SVG; the ids are what the database stores in
   `people/<id>/avatar`, at most 20 characters). `face()` draws one, or a gray initial circle for a person with none
   (names the admin added). They show beside names in the header chip, the group chips, the Spotlights list and the
   admin people list, never in the colored song-map blocks (too small). With live off there are no avatars.
