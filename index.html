@@ -79,6 +79,17 @@
   .line + .line { margin-top: 13px; }
   .line-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
   .line-head .t { font-size: 11px; color: var(--faint); }
+  /* a line's description, kept in the database; the admin taps it to edit */
+  .desc { margin: -2px 0 7px; font-size: 13px; line-height: 1.35; color: #b4b4c0; overflow-wrap: anywhere; }
+  .desc:empty { display: none; }
+  .desc p { margin: 0; }
+  .d-btn { display: inline-flex; align-items: baseline; gap: 6px; text-align: left; padding: 2px 0; }
+  .d-btn .ico { width: 12px; height: 12px; color: var(--faint); transform: translateY(1px); }
+  .d-btn.empty { color: var(--faint); font-size: 12px; }
+  .d-edit textarea.in { display: block; width: 100%; height: auto; padding: 10px 13px; border-radius: 12px; resize: none; font-size: 16px; line-height: 1.35; }
+  .d-edit .row { justify-content: flex-end; margin-top: 8px; }
+  .d-edit .row .pill { height: 38px; }
+  .d-edit .go-sm { background: var(--ink); border-color: var(--ink); color: #111114; }
   .bar { display: flex; gap: 4px; }
   .phrase { flex: var(--w) 1 0; display: flex; gap: 1px; min-width: 30px; }
   .spacer { flex: var(--w) 1 0; }
@@ -344,6 +355,7 @@ const CACHE = "performance:data";
 const svg = (cls, d) => `<svg class="${cls}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const CHEV = svg("chev", '<path d="M3.5 6l4.5 4.5L12.5 6"/>');
 const CROSS = svg("ico", '<path d="M4 4l8 8M12 4l-8 8"/>');
+const PENCIL = svg("ico", '<path d="M11 2.5l2.5 2.5L6 12.5 2.5 13.5 3.5 10z"/>');
 const LOCK = svg("ico", '<rect x="3" y="7" width="10" height="7" rx="2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>');
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -462,7 +474,7 @@ let group = null;  // name of the open group in the cast list
 let hi = null;     // group highlighted in the map (the last one picked in either place)
 
 // Live session state. people: id -> { name, conns }, claims: group id -> person id -> time joined.
-const live = { ok: false, loaded: false, fail: false, people: {}, claims: {}, timer: null, msg: null, locked: false, skew: 0 };
+const live = { ok: false, loaded: false, fail: false, people: {}, claims: {}, notes: {}, timer: null, msg: null, locked: false, skew: 0 };
 let fb = null;      // the database SDK, once it has loaded
 let conn = null;    // this phone's presence entry under people/<me>/conns
 let me = null;      // { id, name } once a name is entered
@@ -470,6 +482,7 @@ let admin = false;
 let tool = null;    // open admin dropdown: "timer" or "people"
 let armed = null;   // a destructive button waiting for its second tap
 let pending = null; // group to join once a name is entered
+let editing = null; // admin: { id, text } of the line description being edited
 let lost = Date.now(), ticking = 0, ran = null, rang = null;
 
 // Who dances in a group, in the order they joined.
@@ -592,6 +605,7 @@ function show(data, at) {
 
   const map = model.lines.map(l => `<div class="line" data-l="${l.i}">
       <div class="line-head"><span class="label">${esc(l.name)}</span><span class="t">${esc(l.start)}</span></div>
+      <div class="desc"></div>
       <div class="bar">${l.phrases.map(p => `<div class="phrase" style="--w:${p.total}">${p.rows.map(block).join("")}</div>`).join("")}${
         l.total < model.widest ? `<span class="spacer" style="--w:${model.widest - l.total}"></span>` : ""}</div>
       <div class="drop" aria-hidden="true"><div><div class="card">${SLOTS}</div></div></div>
@@ -679,6 +693,26 @@ function act(mode, list) {
   return `<div class="act" style="--c:${colorFor(mode)}">${live.locked && !admin ? `<span class="locked">${LOCK}Locked</span>`
     : `<button type="button" class="${mine ? "leave" : "join"}" data-claim="${mine ? "" : "1"}" data-mode="${esc(mode)}"${live.ok ? "" : " disabled"}>${mine ? "Leave" : "Join"}</button>`}</div>`;
 }
+// A line's description: plain text for dancers; for the admin a button that opens a small editor in its place.
+const MAXDESC = 280;
+function desc(l) {
+  if (!LIVE) return "";
+  const id = slug(l.name), text = live.notes[id] || "";
+  if (!admin) return text ? `<p>${esc(text)}</p>` : "";
+  if (editing && editing.id === id) return `<form class="d-edit" data-id="${esc(id)}">
+      <textarea class="in" name="d" rows="2" maxlength="${MAXDESC}" placeholder="What happens in ${esc(l.name)}?" aria-label="Description of ${esc(l.name)}" enterkeyhint="done">${esc(editing.text)}</textarea>
+      <div class="row"><button type="button" class="pill" data-dcancel>Cancel</button><button type="submit" class="pill go-sm">Save</button></div>
+    </form>`;
+  return `<button type="button" class="d-btn${text ? "" : " empty"}" data-desc="${esc(id)}" aria-label="Edit the description of ${esc(l.name)}">${text ? esc(text) : "Add a description"}${PENCIL}</button>`;
+}
+function saveDesc(f) {
+  if (!fb || !live.ok) return;
+  const text = f.d.value.replace(/\s+/g, " ").trim().slice(0, MAXDESC);
+  send("notes/" + f.dataset.id, text || null);
+  live.notes = { ...live.notes, [f.dataset.id]: text || undefined };  // show it now; the database echo follows
+  editing = null;
+  apply();
+}
 function fill(box, top, mode, list, end) {
   put(box.children[0], top + chips(mode, list));
   put(box.children[1], adder(mode));
@@ -709,6 +743,7 @@ function apply() {
     const drop = $(".drop", el);
     if (r) fill($(".card", drop), card(r, of(r.Mode)), r.Mode, of(r.Mode), r["Music notes"] ? `<p class="note">${esc(r["Music notes"])}</p>` : "");
     toggle(drop, !!r);
+    put($(".desc", el), desc(model.lines[+el.dataset.l]));
   });
   $$(".group").forEach(el => {
     const mode = el.dataset.mode, on = mode === group, list = of(mode);
@@ -725,6 +760,15 @@ function apply() {
 
 $("#main").addEventListener("click", e => {
   const c = e.target.closest(".cell"), g = e.target.closest(".g-head"), b = e.target.closest("[data-claim], [data-rm]");
+  const d = e.target.closest("[data-desc]");
+  if (d) {
+    editing = { id: d.dataset.desc, text: live.notes[d.dataset.desc] || "" };
+    apply();
+    const t = $(`.d-edit[data-id="${CSS.escape(editing.id)}"] textarea`);
+    if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+    return;
+  }
+  if (e.target.closest("[data-dcancel]")) { editing = null; return apply(); }
   if (b && b.dataset.rm) return send(`claims/${slug(b.dataset.mode)}/${b.dataset.rm}`, null);
   if (b) return claim(b.dataset.mode, !!b.dataset.claim);
   if (c) {
@@ -739,7 +783,12 @@ $("#main").addEventListener("click", e => {
   else return;
   apply();
 });
+$("#main").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey && e.target.closest(".d-edit")) { e.preventDefault(); saveDesc(e.target.form); }
+  if (e.key === "Escape" && e.target.closest(".d-edit")) { editing = null; apply(); }
+});
 $("#main").addEventListener("submit", e => {
+  if (e.target.closest(".d-edit")) { e.preventDefault(); return saveDesc(e.target); }
   const f = e.target.closest(".add");
   if (!f) return;
   e.preventDefault();
@@ -765,8 +814,8 @@ async function connect() {
     d.onValue(fb.at(), s => {
       const v = s.val() || {}, msg = v.msg || null;
       const fresh = live.loaded && msg && (!live.msg || live.msg.at !== msg.at);  // a new message, not one already there on load
-      Object.assign(live, { loaded: true, people: v.people || {}, claims: v.claims || {}, timer: v.timer || null, msg, locked: v.locked === true });
-      store.set("live", JSON.stringify({ claims: live.claims,
+      Object.assign(live, { loaded: true, people: v.people || {}, claims: v.claims || {}, notes: v.notes || {}, timer: v.timer || null, msg, locked: v.locked === true });
+      store.set("live", JSON.stringify({ claims: live.claims, notes: live.notes,
         people: Object.fromEntries(Object.entries(live.people).map(([id, p]) => [id, { name: p.name, avatar: p.avatar }])) }));
       const mine = me && live.people[me.id];
       if (mine && mine.avatar && mine.avatar !== me.avatar) { me.avatar = mine.avatar; store.set("avatar", mine.avatar); }  // changed on another phone
@@ -1053,7 +1102,7 @@ if (LIVE) {
   const name = tidy(store.get("name"));
   if (slug(name)) me = { id: slug(name), name, avatar: store.get("avatar") || undefined };
   // last known names first, so they are there before the database answers (and with no signal)
-  try { const saved = JSON.parse(store.get("live")); if (saved) { live.people = saved.people || {}; live.claims = saved.claims || {}; } } catch {}
+  try { const saved = JSON.parse(store.get("live")); if (saved) { live.people = saved.people || {}; live.claims = saved.claims || {}; live.notes = saved.notes || {}; } } catch {}
 }
 paint();
 unlock();

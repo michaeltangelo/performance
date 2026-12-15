@@ -24,6 +24,9 @@
         "len": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 86400000" },
         "$other": { ".validate": false }
       },
+      "notes": {
+        "$line": { ".validate": "$line.length <= 60 && newData.isString() && newData.val().length >= 1 && newData.val().length <= 280" }
+      },
       "msg": {
         ".validate": "newData.hasChildren(['text', 'at'])",
         "text": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 140" },

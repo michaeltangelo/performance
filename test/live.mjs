@@ -298,6 +298,36 @@ await boss.page.click(rowOf("Ana") + " [data-kick]");
 ok(await whoIs(ana, "Spotlight 3", "Spotlight 3") >= 0, "removing someone online drops their claims");
 ok(await until(boss, () => [...document.querySelectorAll("#plist .p-row:not(.off) .p-name")].some(e => e.textContent === "Ana")) >= 0, "and they stay listed as online");
 
+step("Line descriptions");
+const descOf = (p, line) => p.page.$eval(`.line[data-l="${line}"] .desc`, el => el.textContent.trim());
+ok(await ana.page.$$eval(".desc", els => els.every(e => !e.textContent.trim())), "dancers see no descriptions until one is written");
+ok(await boss.page.$$eval(".line .d-btn.empty", els => els.length) > 0, "the admin sees \"Add a description\" on each line");
+await boss.page.click('.line[data-l="1"] [data-desc]');
+ok(await boss.page.evaluate(() => document.activeElement.name === "d"), "tapping it opens an editor with the cursor in it");
+await boss.page.type('.line[data-l="1"] textarea', "Swingouts in the A sections, ");
+await rest("live/notes/chorus-2", { method: "PUT", body: JSON.stringify("Piano: stay small") });  // another admin edits a different line meanwhile
+ok(await until(boss, () => document.querySelector('.line[data-l="3"] .desc').textContent.includes("Piano")) >= 0, "a live update arrives while typing");
+ok(await boss.page.inputValue('.line[data-l="1"] textarea') === "Swingouts in the A sections, " && await boss.page.evaluate(() => document.activeElement.name === "d"), "and doesn't interrupt it");
+await boss.page.type('.line[data-l="1"] textarea', "freeze on the bridge");
+await shot(boss, "20-desc-editing");
+await boss.page.press('.line[data-l="1"] textarea', "Enter");
+const saved = await until(ana, () => document.querySelector('.line[data-l="1"] .desc').textContent === "Swingouts in the A sections, freeze on the bridge");
+ok(saved >= 0, `Enter saves it and every phone shows it (${saved} ms)`);
+ok(await descOf(ana, 3) === "Piano: stay small" && await boss.page.locator(".d-edit").count() === 0, "the editor closes");
+await boss.page.click('.line[data-l="3"] [data-desc]');
+ok(await boss.page.inputValue('.line[data-l="3"] textarea') === "Piano: stay small", "editing starts from the current text");
+await boss.page.fill('.line[data-l="3"] textarea', "Cancelled edit");
+await boss.page.click('.line[data-l="3"] [data-dcancel]');
+ok(await descOf(boss, 3) === "Piano: stay small", "Cancel keeps the old text");
+await boss.page.click('.line[data-l="3"] [data-desc]');
+await boss.page.fill('.line[data-l="3"] textarea', "   ");
+await boss.page.click('.line[data-l="3"] .d-edit [type=submit]');
+ok(await until(ana, () => !document.querySelector('.line[data-l="3"] .desc').textContent) >= 0, "saving it empty removes it for everyone");
+await ana.page.evaluate(() => scrollTo(0, 0));
+await shot(ana, "21-desc-dancer");
+await boss.page.evaluate(() => scrollTo(0, 0));
+await shot(boss, "22-desc-admin");
+
 step("Rename");
 await ana2.ctx.close();
 await openBlock(ana, "Spotlight 4");
@@ -465,6 +495,8 @@ ok(await put("live/timer", { end: 1 }) !== 200 && await put("live/timer", { end:
 ok(await put("live/msg", { text: "Hi" }) !== 200 && await put("live/msg", { text: "", at: 1 }) !== 200 && await put("live/msg", { text: "x".repeat(141), at: 1 }) !== 200, "a message needs text of 1 to 140 characters and a time");
 ok(await put("live/msg", { text: "Hi", at: 1 }) === 200, "a message can be written");
 ok(await put("live/locked", "yes") !== 200 && await put("live/locked", true) === 200, "the lock is true or false");
+ok(await put("live/notes/chorus-1", "Swingouts") === 200, "a line description can be written");
+ok(await put("live/notes/chorus-1", 5) !== 200 && await put("live/notes/chorus-1", "") !== 200 && await put("live/notes/chorus-1", "x".repeat(281)) !== 200, "it is text of 1 to 280 characters");
 ok(await put("live/junk", 1) !== 200, "nothing else under /live");
 ok(await put("other", 1) !== 200 && (await rest("other")).status !== 200 && (await rest("")).status !== 200, "nothing outside /live can be read or written");
 ok((await rest("live")).status === 200, "/live is readable");

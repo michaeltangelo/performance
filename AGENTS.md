@@ -39,7 +39,11 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
 - Everything is under `/live`: `people/<id>` (`name`, `avatar`, and `conns/<key>: true` for each open page, removed by the
   database when the phone drops off), `claims/<group>/<person id>` (time joined, which is the display order),
   `timer` (`end` in database time and `len`, both ms), `msg` (`text`, at most 140 characters, and `at`, database
-  time) and `locked`.
+  time), `notes/<line id>` (a line's description, at most 280 characters) and `locked`.
+- Line descriptions: one short line of text under each line of the song map (Intro, Chorus 1, ...), stored in the
+  database under `notes/<slug of the line name>` (so "Chorus 1" is `chorus-1`), not in the Sheet, so an edit
+  shows on every phone at once. Admins tap it ("Add a description" when empty) to edit in place; Enter or Save
+  stores it, saving it empty removes it. "Clear everything" leaves descriptions alone. With live off there are none.
 - Timer bar (sticky at the top): the admin has +1 min and End, which sets the end to now so every phone shows
   "Time's up" and buzzes; once it is up the button is Clear. The admin's message (Timer dropdown, "Message to
   everyone") shows in the same bar, under the countdown or on its own, until the admin removes it with its ×. A
