@@ -62,10 +62,10 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
 - The database is public and has no sign-in (`docs/decisions/0001-public-realtime-database.md`). `database.rules.json`
   only checks shapes and lengths under `/live` and denies everything else. The lock and the admin tools are
   enforced by the page, not by the database.
-- Admin link: https://michaeltangelo.github.io/performance/admin. `admin.html` sends the phone to the page with
+- Admin link: https://michaeltangelo.github.io/performance/admin. `admin/index.html` sends the phone to the page with
   `#admin=admin`; the page checks the code against `ADMIN_HASH` (SHA-256 of "admin"), remembers it in `localStorage`
   and strips it from the address. It is not a secret: Michael chose an easy link over a hidden one on 2026-12-15
-  (one-off session). To make it secret again, pick a random code, put its hash in `ADMIN_HASH` and delete `admin.html`.
+  (one-off session). To make it secret again, pick a random code, put its hash in `ADMIN_HASH` and delete `admin/`.
 - Deploy rule changes with `firebase deploy --only database` (project in `.firebaserc`). That needs the devbox
   signed in to Firebase: `firebase login:list` shows whether it is, `firebase login --no-localhost` starts a sign-in.
 
