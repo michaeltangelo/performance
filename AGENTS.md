@@ -30,8 +30,10 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
 
 ## Live session
 
-- `DB_URL` at the top of the script is the database. Empty means every live feature is hidden and names come from
-  the Casting tab's `Dancers` column, as they did before 2026-12-15. With a database, that column is ignored.
+- `DB_URL` at the top of the script is the database: Firebase project `perf-session-a7e783`, region
+  `asia-southeast1`, on Michael's Google account, free plan (100 phones connected at once). Empty means every
+  live feature is hidden and names come from the Casting tab's `Dancers` column, as they did before 2026-12-15.
+  With a database, that column is ignored.
 - The Firebase SDK is loaded with a dynamic `import()` from gstatic (version pinned in `SDK`). If it is blocked or
   the database is unreachable, the page stays a read-only map and the footer says "Names offline".
 - Everything is under `/live`: `people/<id>` (`name`, `avatar`, and `conns/<key>: true` for each open page, removed by the
@@ -55,7 +57,8 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
   (`ADMIN_HASH`); on a match it remembers the code in `localStorage` and strips it from the address. The code is
   not in this repo. To replace it, generate a new one, put its hash in `ADMIN_HASH`, and give Michael the new
   link: `node -e 'const c=require("crypto"),k=c.randomBytes(15).toString("base64url");console.log(k,c.createHash("sha256").update(k).digest("hex"))'`
-- Deploy rule changes with `firebase deploy --only database` (project in `.firebaserc`, once it exists).
+- Deploy rule changes with `firebase deploy --only database` (project in `.firebaserc`). That needs the devbox
+  signed in to Firebase: `firebase login:list` shows whether it is, `firebase login --no-localhost` starts a sign-in.
 
 ## Testing
 

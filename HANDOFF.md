@@ -4,37 +4,39 @@ Last updated 2026-12-15. The class is on 2026-12-16, evening Malaysia time (abou
 
 ## State
 
-- The live-session features are built and in `index.html`: a friendly join flow (welcome and name, pick one of 12
-  avatars, "You're in") on open, Join / Leave on the colored blocks and
-  in the Spotlights list, names from the database, the admin link (people, add and remove names, lock, clear),
-  and the shared timer. Avatars are stored at `people/<id>/avatar` (rules allow a string of at most 20 characters)
-  and shown beside names. `test/live.mjs` passes in Chromium and WebKit against the emulator.
-- **They are switched off on the live page**: `DB_URL` is empty because the database does not exist yet.
-  Creating it needs Michael to sign in to Firebase once on the devbox (`firebase login --no-localhost`; nobody is
-  signed in). Until then the page shows the Sheet's names as before; the only visible change is that "Edit sheet"
-  shows for the admin link only.
+- **The live session is on.** `DB_URL` points at the Realtime Database of Firebase project `perf-session-a7e783`
+  (region `asia-southeast1`, Michael's Google account, free plan). The rules in `database.rules.json` are deployed.
+- On the page: the join flow (welcome and name, pick one of 12 Malaysian avatars, "You're in"), Join / Leave on
+  the colored blocks and in the Spotlights list, names and avatars from the database, the admin link (people,
+  add and remove names, lock, clear) and the shared timer.
+- Checked on 2026-12-15 on the deployed page with headless Chromium, three browsers at once (two dancers and the
+  admin with the real code): join and leave, admin add and remove, lock, timer start, +1 min, stop and
+  "Time's up", a phone going offline, clear everything. The database was left empty afterwards.
 - Michael has the admin link. The code is not in the repo (`AGENTS.md` says how to replace it).
+- The devbox is signed in to Firebase (`firebase login:list`) until the after-class issue is done.
 
-## Next: switch it on (after the sign-in)
+## Before the class
 
-1. `firebase projects:create perf-session-<random> --display-name "Performance session"`. If Google asks for
-   terms to be accepted first, Michael does that at https://console.firebase.google.com.
-2. Create the default Realtime Database in `asia-southeast1`. `firebase database:instances:create` makes an
-   extra instance, which the free plan refuses; the default one comes from `firebase init database` or from the
-   same REST call it makes (`POST .../locations/asia-southeast1/instances?databaseId=<project>-default-rtdb` with
-   `{"type":"DEFAULT_DATABASE"}`).
-3. Add `.firebaserc`, then `firebase deploy --only database` (the rules now include `avatar`; deploy them or avatar writes are rejected).
-4. Set `DB_URL` to `https://<project>-default-rtdb.asia-southeast1.firebasedatabase.app`, push, wait for Pages,
-   and check the deployed page with two browser contexts plus the admin link.
-5. Update this file and `AGENTS.md` with the project id.
+- Michael tries it on his own phone: the admin link, joining a block, a one-minute timer, then "Clear everything"
+  so the class starts empty.
+- The Casting tab's `Dancers` column still holds test names. The page ignores it now; clear it whenever.
 
 ## After the class
 
-GitHub issue "After the class: make the database read-only and sign out of Firebase": set `/live/.write` to
+GitHub issue #1, "After the class: make the database read-only and sign out of Firebase": set `/live/.write` to
 `false`, deploy the rules, `firebase logout` on the devbox.
 
 ## Not verified
 
-- A real iPhone or Android phone. Headless Chromium and WebKit only, at 320, 390 and 1280 px.
+- A real iPhone or Android phone. Headless Chromium (and WebKit against the emulator) only, at 320, 390 and
+  1280 px.
 - Vibration at "Time's up" on a real phone (iPhones do not vibrate from web pages at all).
-- The real database: everything so far ran against the local emulator.
+- A room full of phones on studio wifi or mobile data. The free plan allows 100 phones connected at once.
+
+## How the database was made (for next time)
+
+`firebase projects:create` made the Cloud project but could not add Firebase until Michael accepted the Firebase
+terms once in the console. `firebase database:instances:create` only makes extra instances, which the free plan
+refuses; the default one came from the call `firebase init database` makes
+(`createInstance(project, "<project>-default-rtdb", "asia-southeast1", DEFAULT_DATABASE)` in firebase-tools'
+`lib/management/database.js`).
