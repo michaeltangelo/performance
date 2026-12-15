@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Jam Circle</title>
+<style>
+  :root {
+    --bg: #faf8f5; --panel: #ffffff; --ink: #1f1d1a; --muted: #6b665e; --line: #e6e1d8;
+    --chip-ink: #1f1d1a; --dim: 0.28; color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #171614; --panel: #211f1c; --ink: #f1ede6; --muted: #a39d93; --line: #38342e; --dim: 0.22; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; }
+  header h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 12px 0 0; font-size: 0.85rem; color: var(--muted); }
+  .bar a, .bar button { color: inherit; font: inherit; background: none; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; text-decoration: none; cursor: pointer; }
+  .bar a:hover, .bar button:hover { color: var(--ink); border-color: var(--muted); }
+  h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 32px 0 10px; }
+
+  /* song strip */
+  .strip { display: flex; height: 44px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+  .seg { min-width: 2px; border-right: 1px solid rgba(0,0,0,0.12); cursor: pointer; position: relative;
+    display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 600; color: #1f1d1a; overflow: hidden; white-space: nowrap; }
+  .seg:last-child { border-right: 0; }
+  .ticks { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .hint { font-size: 0.82rem; color: var(--muted); margin: 8px 0 0; }
+
+  /* groups */
+  .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .group { background: var(--panel); border: 1px solid var(--line); border-left: 8px solid var(--c); border-radius: 10px;
+    padding: 10px 12px; cursor: pointer; text-align: left; color: inherit; font: inherit;
+    display: flex; flex-direction: column; justify-content: flex-start; }
+  .group[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .group .name { font-weight: 650; }
+  .group .meta { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .group .dancers { margin-top: 6px; font-size: 0.88rem; }
+  .group .dancers.empty { color: var(--muted); font-style: italic; }
+  .group .notes { margin-top: 4px; font-size: 0.8rem; color: var(--muted); }
+
+  /* timeline */
+  .rows { display: flex; flex-direction: column; gap: 6px; }
+  .row { display: grid; grid-template-columns: 92px 1fr; gap: 4px 14px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; transition: opacity .15s; }
+  .row .time { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .row .counts { font-size: 0.78rem; color: var(--muted); }
+  .row .head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+  .row .section { font-weight: 600; }
+  .row .notes { color: var(--muted); font-size: 0.9rem; grid-column: 2; }
+  .pill { display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--c); color: var(--chip-ink); font-size: 0.8rem; font-weight: 600; }
+  .row.dim, .seg.dim { opacity: var(--dim); }
+  @media (max-width: 520px) {
+    .row { grid-template-columns: 1fr; }
+    .row .notes { grid-column: 1; }
+    .seg span { display: none; }
+  }
+  .status { padding: 24px; text-align: center; color: var(--muted); }
+  .status.err { color: #b3261e; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title">Jam Circle</h1>
+    <p id="sub"></p>
+    <div class="bar">
+      <span id="updated">Loading…</span>
+      <button id="reload" type="button">Refresh</button>
+      <a id="edit" target="_blank" rel="noopener">Edit in Google Sheets</a>
+    </div>
+  </header>
+  <main id="main"><div class="status">Loading the song map…</div></main>
+</div>
+<script>
+const SHEET = "162fS3hsohyPt1Qb9MrWmUradRM1ajrmilIxuLAW20a4";
+const TABS = { song: 1085483464, casting: 208895177 };
+const COLORS = {
+  "All Skate": "#e2e2e2",
+  "Spotlight 1": "#f4abab", "Spotlight 2": "#f4ae94", "Spotlight 3": "#fab219",
+  "Spotlight 4": "#91d68b", "Spotlight 5": "#7ad7b4", "Spotlight 6": "#9ec5f4",
+  "Spotlight 7": "#bfb9f5", "Solo Jazz 1": "#f3a8c3", "Solo Jazz 2": "#e6cfa8",
+};
+const colorFor = m => COLORS[m] || "#d9d4ca";
+let selected = null;
+
+document.getElementById("edit").href = `https://docs.google.com/spreadsheets/d/${SHEET}/edit#gid=${TABS.song}`;
+document.getElementById("reload").onclick = load;
+
+function csvUrl(gid, range) {
+  return `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&headers=1&gid=${gid}&range=${range}&t=${Date.now()}`;
+}
+function parseCSV(text) {
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n") { row.push(f); rows.push(row); row = []; f = ""; }
+    else if (c !== "\r") f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+async function getRows(gid, range) {
+  const r = await fetch(csvUrl(gid, range));
+  if (!r.ok) throw new Error(`Google Sheets answered ${r.status}`);
+  const t = await r.text();
+  if (t.trimStart().startsWith("<")) throw new Error("The sheet isn't readable by link any more");
+  return parseCSV(t);
+}
+function toObjects(rows) {
+  const [head, ...rest] = rows;
+  return rest.filter(r => r.some(v => v.trim())).map(r => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] || "").trim()])));
+}
+const secs = t => { const m = /^(\d+):(\d{2})$/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : NaN; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function load() {
+  const main = document.getElementById("main");
+  document.getElementById("updated").textContent = "Loading…";
+  try {
+    const [intro, song, cast] = await Promise.all([
+      getRows(TABS.song, "A1:A3"), getRows(TABS.song, "A5:F"), getRows(TABS.casting, "A4:G"),
+    ]);
+    render(intro.map(r => r[0]), toObjects(song), toObjects(cast));
+    document.getElementById("updated").textContent =
+      "Live from the Google Sheet · loaded " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  } catch (e) {
+    main.innerHTML = `<div class="status err">Couldn't load the sheet: ${esc(e.message)}. Try Refresh in a minute.</div>`;
+    document.getElementById("updated").textContent = "Not loaded";
+  }
+}
+
+function render(intro, song, cast) {
+  const [title, ...notes] = intro;
+  document.getElementById("title").textContent = title || "Jam Circle";
+  document.title = (title || "Jam Circle").split("·")[0].trim() + " · Jam Circle";
+  document.getElementById("sub").textContent = notes[0] || "";
+
+  const total = Math.max(1, ...song.map(r => secs(r.End)).filter(n => !isNaN(n)));
+  const strip = song.map((r, i) => {
+    const d = Math.max(1, secs(r.End) - secs(r.Start) || 1);
+    const label = r.Mode === "All Skate" ? "" : r.Mode.replace("Spotlight ", "S").replace("Solo Jazz ", "SJ");
+    return `<div class="seg" data-i="${i}" data-mode="${esc(r.Mode)}" title="${esc(r.Start + "–" + r.End + " · " + r.Section + " · " + r.Mode)}"
+      style="flex:${d};background:${colorFor(r.Mode)}"><span>${esc(label)}</span></div>`;
+  }).join("");
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => { const s = Math.round(total * f); return `<span>${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</span>`; }).join("");
+
+  const groups = cast.map(g => {
+    const dancers = g.Dancers ? esc(g.Dancers) : "No one cast yet";
+    return `<button type="button" class="group" data-mode="${esc(g.Group)}" aria-pressed="false" style="--c:${colorFor(g.Group)}">
+      <div class="name">${esc(g.Group)}</div>
+      <div class="meta">${esc(g.Time)} · ${esc(g.Counts)} counts · ${esc(g["Dances in"])}</div>
+      <div class="dancers${g.Dancers ? "" : " empty"}">${dancers}</div>
+      ${g.Notes ? `<div class="notes">${esc(g.Notes)}</div>` : ""}
+    </button>`;
+  }).join("");
+
+  const rows = song.map((r, i) => `<div class="row" data-i="${i}" data-mode="${esc(r.Mode)}">
+      <div><div class="time">${esc(r.Start)}–${esc(r.End)}</div><div class="counts">${esc(r.Counts)} counts</div></div>
+      <div class="head"><span class="section">${esc(r.Section)}</span><span class="pill" style="--c:${colorFor(r.Mode)}">${esc(r.Mode)}</span></div>
+      ${r["Music notes"] ? `<div class="notes">${esc(r["Music notes"])}</div>` : ""}
+    </div>`).join("");
+
+  document.getElementById("main").innerHTML = `
+    <h2>The song</h2>
+    <div class="strip">${strip}</div><div class="ticks">${ticks}</div>
+    <p class="hint">Tap a group below (or a block above) to see when it dances. Gray is the All Skate: everyone.</p>
+    <h2>Groups</h2><div class="groups">${groups}</div>
+    <h2>Section by section</h2><div class="rows">${rows}</div>`;
+
+  document.querySelectorAll(".group, .seg").forEach(el => el.addEventListener("click", () => select(el.dataset.mode)));
+  select(selected, true);
+}
+
+function select(mode, keep) {
+  selected = keep ? mode : (selected === mode || mode === "All Skate" ? null : mode);
+  document.querySelectorAll(".row, .seg").forEach(el => el.classList.toggle("dim", !!selected && el.dataset.mode !== selected && el.dataset.mode !== "All Skate"));
+  document.querySelectorAll(".group").forEach(el => el.setAttribute("aria-pressed", String(el.dataset.mode === selected)));
+}
+
+load();
+</script>
+</body>
+</html>
