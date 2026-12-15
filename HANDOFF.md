@@ -14,7 +14,7 @@ Last updated 2026-12-15. The class is on 2026-12-16, evening Malaysia time (abou
 - Checked on 2026-12-15 on the deployed page with headless Chromium, three browsers at once (two dancers and the
   admin with the real code): join and leave, admin add and remove, lock, timer start, +1 min, stop and
   "Time's up", a phone going offline, clear everything. The database was left empty afterwards.
-- Michael has the admin link. The code is not in the repo (`AGENTS.md` says how to replace it).
+- Admin link: https://michaeltangelo.github.io/performance/admin (not a secret, by choice; see `AGENTS.md`).
 - The devbox is signed in to Firebase (`firebase login:list`) until the after-class issue is done.
 
 ## Before the class

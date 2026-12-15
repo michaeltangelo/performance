@@ -339,8 +339,8 @@ const TABS = { song: 1085483464, casting: 208895177 };
 // Realtime Database holding names, claims, the timer and the lock. "" switches every live feature off.
 const DB_URL = "https://perf-session-a7e783-default-rtdb.asia-southeast1.firebasedatabase.app";
 const SDK = "https://www.gstatic.com/firebasejs/13.4.0/";
-// SHA-256 of the admin code. The admin link is this page with #admin=<code>; the code itself is never in the repo.
-const ADMIN_HASH = "19c2aeb00c8bcef744d7bcd531b675d77b724dcee3e174085499b69246b27bde";
+// SHA-256 of the admin code, which is "admin": /admin (admin.html) sends you to this page with #admin=admin. Not a secret (Michael, 2026-12-15).
+const ADMIN_HASH = "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918";
 // Local testing only: ?emu=9000 talks to the database emulator on that port (admin code "emu"), ?emu=off turns live off.
 const EMU = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? new URLSearchParams(location.search).get("emu") : null;
 const LIVE = EMU != null ? +EMU > 0 : !!DB_URL;
