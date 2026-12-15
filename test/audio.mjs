@@ -211,6 +211,11 @@ else {
   await m.page.evaluate(t => { A.el.currentTime = t; }, SJ.t1 - 1.2);
   await click(m, ".ply-go");
   ok(await until(m, ([a, b]) => A.el.currentTime >= a && A.el.currentTime < b, [SJ.t0, SJ.t0 + 3]) >= 0 && await m.page.evaluate(() => !A.el.paused), "at the end of the third row it wraps to the start of the first");
+  await m.page.evaluate(t => { A.el.currentTime = t; }, SJ.t0 + 0.3);
+  await until(m, i => cell === i, sj[0].i);
+  await click(m, cellSel(sj[1].i));
+  ok(await until(m, ([i, t]) => cell === i && !A.el.paused && A.el.currentTime >= t - 0.05 && A.el.currentTime < t + 1.5, [sj[1].i, sj[1].as]) >= 0 && await m.page.evaluate(() => !!A.loop),
+    "while it plays, a tap on a middle row plays from that row and the loop stays on");
 
   step("Scrubbing");
   const box = await m.page.$eval("#ply-s", e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y + r.height / 2, w: r.width }; });

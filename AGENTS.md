@@ -90,7 +90,8 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
   button is never replaced. The bar stops its clicks at the bar (a tap on it must not close the open card). The playhead
   is a class (`now`) and `--p` on the block, moved from one `requestAnimationFrame` loop that runs only while playing.
 - A tap on a block while the music is paused never starts it: people tap blocks in class just to join a group and their
-  phone must stay silent. While it plays, a tap that opens a card jumps to that stretch. Moving the playhead out of a
+  phone must stay silent. While it plays, a tap that opens a card plays from that row's own start
+  (Play and Loop in the card take the whole stretch). Moving the playhead out of a
   looped stretch (scrub, another block) turns the loop off.
 - While the music plays, the open card is the section that plays (`follow()`, called from `frame()` and the `play` event;
   reason: dancers studied one card while the music moved on, and its Play then restarted that section). (1) Following
