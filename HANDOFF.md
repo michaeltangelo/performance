@@ -17,6 +17,13 @@ Last updated 2026-12-15. The class is on 2026-12-16, evening Malaysia time (abou
 - Admin link: https://michaeltangelo.github.io/performance/admin (not a secret, by choice; see `AGENTS.md`).
 - The devbox is signed in to Firebase (`firebase login:list`) until the after-class issue is done.
 
+## Audio player (not live)
+
+Built on branch `wip/audio-player` (not on `main`), switched off until `AUDIO.url` is set. See "Audio" in `AGENTS.md`.
+Next steps: Michael's MP3; the beat map (`eights`, seconds of every 8-count start); hosting the file (Firebase Hosting
+of this project; the server must answer Range requests); a check on a real phone (iPhone play-in-tap, lock-screen
+controls, slow-down pitch, offline reopen).
+
 ## Before the class
 
 - Michael tries it on his own phone: the admin link, joining a block, a one-minute timer, then "Clear everything"

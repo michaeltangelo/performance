@@ -216,6 +216,39 @@
   @keyframes pop { from { transform: scale(0.3) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
   .j-done .go { margin-top: 20px; }
 
+  /* audio: the player bar at the bottom, the playhead in a block, practice controls in its card */
+  body.has-ply .wrap { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+  #ply { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; padding-bottom: env(safe-area-inset-bottom);
+    background: var(--panel); box-shadow: 0 -12px 28px rgba(0, 0, 0, 0.5); }
+  .ply-in { display: flex; align-items: center; gap: 10px; max-width: 600px; margin: 0 auto; padding: 12px 16px 10px; }
+  #ply-s { position: absolute; left: 0; right: 0; top: -12px; height: 28px; cursor: pointer; touch-action: none; --p: 0; }
+  #ply-s::before, #ply-s i { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 3px; background: #3a3a46; }
+  #ply-s i { background: var(--ink); transform-origin: 0 50%; transform: scaleX(var(--p)); }
+  #ply-s b { position: absolute; top: 7px; left: calc(var(--p) * (100% - 12px)); width: 12px; height: 12px; border-radius: 50%; background: var(--ink); transition: transform 0.12s; }
+  #ply-s.drag b { transform: scale(1.7); }
+  .ply-go { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: #111114; }
+  .ply-go svg { width: 18px; height: 18px; }
+  .ply-t { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; }
+  #ply-sec { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 650; }
+  #ply-time { font-size: 12px; color: var(--muted); }
+  .ply-chip { display: grid; place-items: center; flex: none; min-width: 58px; height: 44px; padding: 0 10px; border-radius: 999px;
+    border: 1px solid #3c3c46; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ply-chip.lp { min-width: 44px; padding: 0; background: var(--ink); border-color: var(--ink); color: #111114; }
+  .ply-chip svg { width: 18px; height: 18px; }
+  /* the playhead: a dark line with a white edge, so it shows on every block color; the part already played is a shade darker */
+  .cell.now { background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.2) calc(var(--p, 0) * 100%), transparent 0); }
+  .cell.now::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--p, 0) * (100% - 3px)); width: 3px;
+    background: #111114; box-shadow: 0 0 0 1px #fff; pointer-events: none; }
+  .ap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 13px; padding-top: 13px; border-top: 1px solid var(--line); }
+  .ap .pill { height: 44px; padding: 0 6px; justify-content: center; gap: 6px; font-size: 14px; }
+  .ap .pill svg { width: 14px; height: 14px; }
+  .ap-spd { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  .stp { display: flex; align-items: center; }
+  .stp button { width: 44px; height: 44px; border-radius: 50%; background: var(--cell); color: var(--ink); font-size: 22px; line-height: 1; }
+  .stp button:disabled { opacity: 0.35; cursor: default; }
+  .stp b { min-width: 60px; text-align: center; font-size: 16px; color: var(--ink); }
+  @media (min-width: 920px) { .ply-in { max-width: 1000px; } }
+
   /* footer */
   footer { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 44px; font-size: 12px; color: var(--faint); }
   footer a, footer button { color: var(--muted); text-decoration: none; }
@@ -308,6 +341,7 @@
     <a id="edit" target="_blank" rel="noopener">Edit sheet</a>
   </footer>
 </div>
+<div id="ply" role="region" aria-label="Song player" hidden></div>
 <dialog id="join" aria-label="Join the session">
   <div data-step="hello">
     <div class="parade" id="j-parade" aria-hidden="true"></div>
@@ -346,6 +380,10 @@ const EMU = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? new URLSearch
 const LIVE = EMU != null ? +EMU > 0 : !!DB_URL;
 const ROOT = "live";
 const ALL = "All Skate";
+// The song as a file the page plays. url "" hides every audio control.
+// eights: where each 8-count starts in that file, in seconds (counts 1, 9, 17, ...), plus the end of the last one. Empty: times come from the Sheet's Start and End.
+const AUDIO = { url: "", eights: [] };
+if (EMU != null && window.__audio) Object.assign(AUDIO, window.__audio);  // local tests only
 // Same hues as the Sheet (red, orange, yellow, green, teal, blue, purple, magenta, tan), brightened for a dark page.
 const COLORS = {
   "Spotlight 1": "#ff7a7a", "Spotlight 2": "#ffa25e", "Spotlight 3": "#ffd44f",
@@ -591,6 +629,7 @@ const SLOTS = "<div></div><div></div><div></div>";
 function show(data, at) {
   const sig = JSON.stringify(data);
   model = build(data, at);
+  if (AUDIO.url) audioTimes();
   if (sig === shown) return;
   shown = sig;
   if (cell != null && !model.rows[cell]) cell = null;
@@ -640,6 +679,7 @@ function show(data, at) {
     </div>`;
   apply();
   fit();
+  if (A.el) { A.row = -2; paintA(); }  // new blocks: draw the playhead again
 }
 
 // Put the dancers' names in each block, falling back to first names, initials, then "S1".
@@ -744,6 +784,7 @@ function apply() {
     const drop = $(".drop", el);
     if (r) fill($(".card", drop), card(r, of(r.Mode)), r.Mode, of(r.Mode), r["Music notes"] ? `<p class="note">${esc(r["Music notes"])}</p>` : "");
     toggle(drop, !!r);
+    if (r && A.el) apRow($(".card", drop), r);
     put($(".desc", el), desc(model.lines[+el.dataset.l]));
   });
   $$(".group").forEach(el => {
@@ -761,7 +802,8 @@ function apply() {
 
 $("#main").addEventListener("click", e => {
   const c = e.target.closest(".cell"), g = e.target.closest(".g-head"), b = e.target.closest("[data-claim], [data-rm]");
-  const d = e.target.closest("[data-desc]");
+  const d = e.target.closest("[data-desc]"), ab = e.target.closest("[data-ap]");
+  if (ab) return audioAct(ab);
   if (d) {
     editing = { id: d.dataset.desc, text: live.notes[d.dataset.desc] || "" };
     apply();
@@ -776,6 +818,7 @@ $("#main").addEventListener("click", e => {
     const i = +c.dataset.i;
     cell = cell === i ? null : i;
     hi = cell == null || c.dataset.mode === ALL ? null : c.dataset.mode;
+    if (cell === i && A.el && !A.el.paused) tapJump(i);  // music playing: follow the tap; paused: stay silent
   } else if (g) {
     const mode = g.parentElement.dataset.mode;
     group = group === mode ? null : mode;
@@ -803,6 +846,179 @@ $("#main").addEventListener("submit", e => {
   e.preventDefault();
   if (addTo(f.dataset.mode, f.n.value)) f.reset();
 });
+
+/* ---------- audio: the song as a player (AUDIO.url; "" hides all of it) ---------- */
+const A = { el: null, loop: null, lead: false, rate: 1, blob: "", row: -2, cur: null, sig: "", tx: "", sec: "", p: "", msg: "", raf: 0, want: null };
+const P = {};  // the bar's elements
+const mmss = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
+const PLAY = svg("ico", '<path d="M4.5 2.5v11l9-5.5z" fill="currentColor"/>'), PAUSE = svg("ico", '<path d="M3.5 2.5h3.2v11H3.5zM9.3 2.5h3.2v11H9.3z" fill="currentColor" stroke="none"/>').replace("<svg", "<svg hidden");
+const LOOPI = svg("ico", '<path d="M3 7V6a2 2 0 0 1 2-2h7.5M10.5 1.5L13 4l-2.5 2.5M13 9v1a2 2 0 0 1-2 2H3.5M5.5 14.5L3 12l2.5-2.5"/>');
+const AP = `<button type="button" class="pill" data-ap="play">${PLAY}${PAUSE}<span>Play</span></button>
+  <button type="button" class="pill" data-ap="loop" aria-pressed="false">${LOOPI}Loop</button>
+  <button type="button" class="pill" data-ap="lead" aria-pressed="false">Lead-in</button>
+  <div class="ap-spd">Speed<span class="stp"><button type="button" data-ap="slower" aria-label="Slower">−</button><b class="t">100%</b><button type="button" data-ap="faster" aria-label="Faster">+</button></span></div>`;
+
+// Each row's place in the song file, in seconds: from the beat map (eights) when every row has counts, else the Sheet's Start / End.
+function audioTimes() {
+  const R = model.rows, E = AUDIO.eights, byE = E.length > 0 && R.every(r => r.n > 0), bpm = /(\d+)\s*BPM/i.exec(model.intro[1] || "");
+  const at = c => { const x = Math.min(Math.max(c / 8, 0), E.length - 1), k = Math.floor(x); return E[k] + ((E[k + 1] ?? E[k]) - E[k]) * (x - k); };
+  let c = 0;
+  for (const r of R) {
+    r.c = c; c += r.n;
+    r.as = byE ? at(r.c) : r.s; r.ae = byE ? at(c) : r.e;
+    if (!(r.ae > r.as)) r.as = r.ae = NaN;  // no usable time: no audio controls
+  }
+  model.au = { at, byE, eight: bpm ? 480 / bpm[1] : 2.2, total: Math.max(0, ...R.map(r => r.ae).filter(x => x === x)) };
+  if (A.loop && !(R[A.loop.b] && R[A.loop.a].ae > 0 && R[A.loop.b].ae > 0)) A.loop = null;
+}
+// What a block plays and loops: its row and the rows right before and after it with the same Mode (All Skate rows stay alone).
+function span(i) {
+  const R = model.rows, ok = r => r && r.ae > r.as;
+  if (!ok(R[i])) return null;
+  let a = i, b = i;
+  if (R[i].Mode !== ALL) { while (ok(R[a - 1]) && R[a - 1].Mode === R[i].Mode) a--; while (ok(R[b + 1]) && R[b + 1].Mode === R[i].Mode) b++; }
+  return { a, b };
+}
+// t0, t1: the stretch; go: where playing it starts (one 8-count early with lead-in on).
+function win({ a, b }) {
+  const r = model.rows[a], u = model.au;
+  return { t0: r.as, t1: model.rows[b].ae, go: A.lead ? Math.max(0, u.byE ? (r.c >= 8 ? u.at(r.c - 8) : 0) : r.as - u.eight) : r.as };
+}
+const dur = () => isFinite(A.el.duration) && A.el.duration > 0 ? A.el.duration : model && model.au && model.au.total || 1;
+const ready = () => { if (!A.el.src) A.el.src = A.blob || AUDIO.url; return A.el; };  // stream when the cached copy is not there yet
+const tick = () => { A.sig = ""; paintA(); };
+function say(m) { A.msg = m; clearTimeout(A.mt); A.mt = setTimeout(() => { A.msg = ""; paintA(); }, 4000); paintA(); }
+function play() {  // call straight from a tap: iPhones refuse play() after an await
+  const p = ready().play();
+  if (p) p.catch(e => { if (e.name !== "AbortError") say("Can't play the song"); });
+}
+function seek(t) {  // moving the playhead out of a loop turns the loop off
+  const el = ready();
+  if (A.loop) { const w = win(A.loop); if (t < w.go - 0.05 || t >= w.t1) A.loop = null; }
+  el.currentTime = t;
+  if (el.readyState < 1) A.want = t;
+  tick();
+}
+function rate(r) {
+  A.el.defaultPlaybackRate = A.el.playbackRate = A.rate = Math.round(Math.min(1, Math.max(0.5, r)) * 10) / 10;
+  tick();
+}
+function tapJump(i) { const s = span(i); if (s) seek(win(s).go); }
+function audioAct(b) {
+  const el = A.el, k = b.dataset.ap, s = span(+b.closest(".ap").dataset.i);
+  if (!s) return;
+  const w = win(s), t = el.currentTime;
+  if (k === "play") {
+    if (!el.paused && t >= w.go - 0.05 && t < w.t1) el.pause();
+    else { seek(w.go); play(); }
+  } else if (k === "loop") {
+    if (A.loop && A.loop.a === s.a && A.loop.b === s.b) A.loop = null;
+    else { A.loop = s; if (t < w.go - 0.05 || t >= w.t1) seek(w.go); }
+  } else if (k === "lead") A.lead = !A.lead;
+  else rate(A.rate + (k === "faster" ? 0.1 : -0.1));
+  tick();
+}
+// Loop: back to its start (or lead-in) when its end is reached.
+function wrap() {
+  const el = A.el;
+  if (A.loop && !el.paused) { const w = win(A.loop); if (el.currentTime >= w.t1 - 0.02) el.currentTime = w.go; }
+}
+// The card's practice row is made once per card and changed in place, so a tapped button never leaves the page.
+function apRow(card, r) {
+  let ap = $(".ap", card);
+  if (!span(r.i)) { if (ap) ap.hidden = true; return; }
+  if (!ap) { ap = card.appendChild(document.createElement("div")); ap.className = "ap"; ap.innerHTML = AP; }
+  ap.hidden = false; ap.dataset.i = r.i;
+  tick();
+}
+// One pass over what is on screen: the playhead, the bar, the card's row. Cheap and guarded, so it can run every frame.
+function paintA() {
+  const el = A.el, R = model ? model.rows : [], t = el.currentTime, D = dur();
+  let k = -1;
+  for (let i = 0; i < R.length; i++) if (R[i].as <= t && t < R[i].ae) { k = i; break; }
+  if (k !== A.row) {
+    if (A.cur) A.cur.classList.remove("now");
+    A.cur = k < 0 ? null : $(`.cell[data-i="${k}"]`);
+    if (A.cur) A.cur.classList.add("now");
+    A.row = k;
+  }
+  if (A.cur) A.cur.style.setProperty("--p", ((t - R[k].as) / (R[k].ae - R[k].as)).toFixed(3));
+  const l = R[k >= 0 ? k : model && model.au && t >= model.au.total ? R.length - 1 : 0], sec = l ? l.lineName + (l.phrase ? " · " + l.phrase : "") : "";
+  if (sec !== A.sec) P.sec.textContent = A.sec = sec;
+  const tx = A.msg || mmss(t) + " / " + mmss(D);
+  if (tx !== A.tx) P.time.textContent = A.tx = tx;
+  const p = Math.min(1, t / D).toFixed(3);
+  if (p !== A.p) { A.p = p; P.s.style.setProperty("--p", p); P.s.setAttribute("aria-valuenow", Math.round(p * 100)); }
+  const s = cell != null && model.rows[cell] && span(cell), w = s && win(s), here = !!w && !el.paused && t >= w.go - 0.05 && t < w.t1;
+  const sig = [el.paused, A.loop && A.loop.a + "-" + A.loop.b, A.rate, A.lead, cell, here].join();
+  if (sig === A.sig) return;
+  A.sig = sig;
+  const pct = Math.round(A.rate * 100) + "%", flip = (b, on) => { b.children[0].toggleAttribute("hidden", on); b.children[1].toggleAttribute("hidden", !on); };  // svg has no .hidden
+  flip(P.play, !el.paused); P.play.setAttribute("aria-label", el.paused ? "Play" : "Pause");
+  P.rate.textContent = pct; P.loop.hidden = !A.loop;
+  const ap = $(".drop.open .ap:not([hidden])");
+  if (!ap || !s) return;
+  const q = a => $(`[data-ap="${a}"]`, ap);
+  flip(q("play"), here); q("play").lastElementChild.textContent = here ? "Pause" : "Play";
+  q("loop").setAttribute("aria-pressed", String(!!A.loop && A.loop.a === s.a && A.loop.b === s.b));
+  q("lead").setAttribute("aria-pressed", String(A.lead));
+  $(".stp b", ap).textContent = pct;
+  q("slower").disabled = A.rate <= 0.5; q("faster").disabled = A.rate >= 1;
+}
+function frame() {
+  A.raf = 0;
+  wrap(); paintA();
+  if (!A.el.paused) A.raf = requestAnimationFrame(frame);
+}
+// Fetch the song once into the Cache API and play a blob of it, so seeking is instant and later visits work with no signal.
+async function fetchSong() {
+  try {
+    const c = await caches.open("performance-audio");
+    let r = await c.match(AUDIO.url);
+    if (!r) { r = await fetch(AUDIO.url); if (!r.ok) throw 0; await c.put(AUDIO.url, r.clone()); }
+    A.blob = URL.createObjectURL(await r.blob());
+    if (!A.el.src) A.el.src = A.blob;  // never swapped once it has a source
+  } catch {}
+}
+function setupAudio() {
+  const el = A.el = new Audio(), ev = (n, f) => el.addEventListener(n, f);
+  for (const k of ["preservesPitch", "webkitPreservesPitch", "mozPreservesPitch"]) el[k] = true;  // slower, same pitch
+  $("#ply").innerHTML = `<div id="ply-s" role="slider" tabindex="0" aria-label="Position in the song" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i><b></b></div>
+    <div class="ply-in"><button type="button" class="ply-go">${PLAY}${PAUSE}</button>
+      <div class="ply-t"><span id="ply-sec"></span><span id="ply-time" class="t"></span></div>
+      <button type="button" class="ply-chip" id="ply-rate" aria-label="Playback speed">100%</button>
+      <button type="button" class="ply-chip lp" aria-label="Loop is on. Tap to turn it off." hidden>${LOOPI}</button></div>`;
+  Object.assign(P, { s: $("#ply-s"), play: $(".ply-go"), sec: $("#ply-sec"), time: $("#ply-time"), rate: $("#ply-rate"), loop: $(".lp") });
+  $("#ply").hidden = false;
+  document.body.classList.add("has-ply");
+  $("#ply").addEventListener("click", e => {
+    e.stopPropagation();  // a tap on the bar is not a tap outside the open card
+    const b = e.target.closest("button");
+    if (b === P.play) el.paused ? play() : el.pause();
+    else if (b === P.rate) rate(A.rate <= 0.5 ? 1 : A.rate - 0.1);
+    else if (b === P.loop) { A.loop = null; tick(); }
+  });
+  const at = e => { const r = P.s.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * dur(); };
+  let drag = false;
+  P.s.addEventListener("pointerdown", e => { drag = true; P.s.setPointerCapture(e.pointerId); P.s.classList.add("drag"); seek(at(e)); });
+  P.s.addEventListener("pointermove", e => { if (drag) seek(at(e)); });
+  for (const n of ["pointerup", "pointercancel"]) P.s.addEventListener(n, () => { drag = false; P.s.classList.remove("drag"); });
+  P.s.addEventListener("keydown", e => { const d = { ArrowLeft: -5, ArrowRight: 5 }[e.key]; if (d) { e.preventDefault(); seek(Math.max(0, Math.min(dur(), el.currentTime + d))); } });
+  ev("play", () => {
+    if (!A.raf) A.raf = requestAnimationFrame(frame);
+    if (navigator.mediaSession && !A.ms) { A.ms = 1;
+      try { navigator.mediaSession.metadata = new MediaMetadata({ title: $("#title").textContent, artist: $("#sub").textContent });
+        navigator.mediaSession.setActionHandler("play", play); navigator.mediaSession.setActionHandler("pause", () => el.pause()); } catch {} }
+  });
+  ev("loadedmetadata", () => { if (A.want != null) { el.currentTime = A.want; A.want = null; } tick(); });
+  for (const n of ["pause", "seeked", "durationchange"]) ev(n, tick);
+  ev("timeupdate", wrap);
+  ev("ended", () => { if (A.loop) { el.currentTime = win(A.loop).go; play(); } else el.currentTime = 0; tick(); });
+  ev("error", () => say("Can't load the song"));
+  fetchSong();
+  paintA();
+}
+if (AUDIO.url) setupAudio();
 
 /* ---------- live session: names, claims, admin and the timer, kept in the Realtime Database ---------- */
 const now = () => Date.now() + live.skew;  // the database's clock, so a phone with the wrong time still counts down right

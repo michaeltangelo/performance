@@ -69,6 +69,31 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
 - Deploy rule changes with `firebase deploy --only database` (project in `.firebaserc`). That needs the devbox
   signed in to Firebase: `firebase login:list` shows whether it is, `firebase login --no-localhost` starts a sign-in.
 
+## Audio
+
+- The song is a file the page plays: `AUDIO = { url, eights }` at the top of the script. `url` empty (today) hides every
+  audio control: no bar, no playhead, no card row, no request. The file is planned to live on Firebase Hosting of the
+  same project, not in this repo.
+- `eights` is the beat map: seconds where each 8-count starts in the file (counts 1, 9, 17, ...) plus the end of the last
+  one. With it, and a count on every Sheet row, a row that starts after `c` counts starts at `eights` at index `c / 8`
+  (linear between neighbours); it ends where the next row starts. Otherwise a row uses the Sheet's `Start` / `End`. A
+  row with no usable time gets no controls (`audioTimes()`).
+- A stretch is what a block plays and loops: the tapped row plus the rows right before and after with the same Mode,
+  except All Skate (so tapping any "Solo Jazz 2" row loops all three). Lead-in is one 8-count earlier: the previous
+  index of `eights`, or `8 * 60 / BPM` s (2.2 s if unknown), clamped at 0.
+- Bar at the bottom (play, section and time, speed chip 100-50%, loop badge, draggable scrub line) and, in an open
+  card, one row: Play, Loop, Lead-in, Speed stepper. The card row is built once and changed in place, so a tapped
+  button is never replaced. The bar stops its clicks at the bar (a tap on it must not close the open card). The playhead
+  is a class (`now`) and `--p` on the block, moved from one `requestAnimationFrame` loop that runs only while playing.
+- A tap on a block while the music is paused never starts it: people tap blocks in class just to join a group and their
+  phone must stay silent. While it plays, a tap that opens a card jumps to that stretch. Moving the playhead out of a
+  looped stretch (scrub, another block) turns the loop off.
+- The file is fetched in the background into the Cache API (`performance-audio`) and played from a blob; if that fails,
+  or Play is pressed first, it streams from `url`. `play()` is called straight inside the tap handler (iPhones).
+- Tests only, on 127.0.0.1: `window.__audio = { url, eights }` (set before the page script) replaces `AUDIO`.
+- Test: `python3 -m http.server 8931 --bind 127.0.0.1` then `node test/audio.mjs` (needs no database; writes
+  `shots/click.wav`, a click track, and `shots/a-*.png`; `BROWSER=webkit` works too).
+
 ## Testing
 
 - Song map only: serve the folder on 127.0.0.1 and screenshot it at 390 px wide with a headless Chromium; the

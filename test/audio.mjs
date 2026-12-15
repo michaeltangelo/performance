@@ -1,0 +1,318 @@
+// End-to-end check of the audio player. It needs no database: every page is opened with ?emu=off.
+//
+//   python3 -m http.server 8931 --bind 127.0.0.1      (in the repo folder; it serves shots/click.wav too)
+//   node test/audio.mjs                               (screenshots go to $OUT, default ./shots, prefixed a-)
+//   BROWSER=webkit node test/audio.mjs                (the closest thing here to an iPhone)
+//
+// The song is a click track the test writes itself: mono, 8 kHz, 8-bit, 616 counts at 215 BPM from 0.5 s, a higher
+// beep on count 1 of every 8-count. The page gets it through the local-only `window.__audio` override.
+// Playwright is borrowed from another checkout: PLAYWRIGHT_FROM (default ~/code/natangelo-hub/).
+import { createRequire } from "node:module";
+import { mkdirSync, writeFileSync } from "node:fs";
+
+const require = createRequire(process.env.PLAYWRIGHT_FROM || process.env.HOME + "/code/natangelo-hub/");
+
+const PORT = process.env.PORT || 8931;
+const OUT = process.env.OUT || "shots";
+const base = `http://127.0.0.1:${PORT}/`;
+mkdirSync("shots", { recursive: true });
+mkdirSync(OUT, { recursive: true });
+
+/* ---------- the click track ---------- */
+const BPM = 215, COUNTS = 616, START = 0.5, RATE = 8000, BEAT = 60 / BPM;
+const url = "shots/click.wav";
+{
+  const n = Math.ceil((START + COUNTS * BEAT + 0.3) * RATE), pcm = Buffer.alloc(n, 128);
+  for (let c = 0; c < COUNTS; c++) {
+    const hz = c % 8 === 0 ? 1600 : 800, from = Math.round((START + c * BEAT) * RATE);
+    for (let i = 0; i < 0.05 * RATE && from + i < n; i++) pcm[from + i] = 128 + Math.round(90 * Math.sin(2 * Math.PI * hz * i / RATE) * (1 - i / (0.05 * RATE)));
+  }
+  const h = Buffer.alloc(44);
+  h.write("RIFF", 0); h.writeUInt32LE(36 + n, 4); h.write("WAVEfmt ", 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(RATE, 24); h.writeUInt32LE(RATE, 28); h.writeUInt16LE(1, 32); h.writeUInt16LE(8, 34); h.write("data", 36); h.writeUInt32LE(n, 40);
+  writeFileSync(url, Buffer.concat([h, pcm]));
+}
+const eights = Array.from({ length: COUNTS / 8 + 1 }, (_, k) => +(START + k * 8 * BEAT).toFixed(4));
+const EIGHT = 8 * BEAT;
+
+let failed = 0, passed = 0;
+const errors = [];
+const ok = (cond, what) => { console.log((cond ? "  ok   " : "  FAIL ") + what); cond ? passed++ : failed++; };
+const step = name => console.log("\n" + name);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const browser = await require("playwright")[process.env.BROWSER || "chromium"].launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+async function phone(name, { width = 390, height = 844, audio, ctx: shared, init, route } = {}) {
+  const ctx = shared || await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: width < 900, isMobile: width < 900 });
+  const page = await ctx.newPage();
+  if (audio) await page.addInitScript(a => { window.__audio = a; }, audio);
+  if (init) await page.addInitScript(init);
+  if (route) await page.route(route, r => r.abort());
+  const wavs = [];
+  page.on("request", r => { if (r.url().endsWith("click.wav")) wavs.push(r.url()); });
+  page.on("pageerror", e => errors.push(`${name}: ${e.message}`));
+  page.on("console", m => { if (m.type() === "error" && !route && name !== "missing") errors.push(`${name}: ${m.text()}`); });
+  await page.goto(`${base}?emu=off`);
+  await page.waitForSelector(".cell");
+  return { name, ctx, page, wavs };
+}
+async function until(p, fn, arg, ms = 6000) {
+  const t = Date.now();
+  try { await p.page.waitForFunction(fn, arg, { timeout: ms, polling: 50 }); return Date.now() - t; } catch { return -1; }
+}
+// with a card open, scroll its line to the middle of the screen first, so the shot shows the block, the playhead and the card
+const shot = async (p, file) => {
+  await p.page.evaluate(() => { const o = document.querySelector(".drop.open"); if (o) o.closest(".line").scrollIntoView({ block: "center" }); });
+  await sleep(120);
+  return p.page.screenshot({ path: `${OUT}/a-${file}.png` });
+};
+const now = p => p.page.evaluate(() => A.el.currentTime);
+const rows = p => p.page.evaluate(() => model.rows.map(r => ({ i: r.i, mode: r.Mode, n: r.n, as: r.as, ae: r.ae, s: r.s, e: r.e, sec: r.Section })));
+const click = (p, sel) => p.page.click(sel);
+const cellSel = i => `.cell[data-i="${i}"]`;
+const open = async (p, i) => { if (await p.page.getAttribute(cellSel(i), "aria-expanded") !== "true") await click(p, cellSel(i)); await p.page.waitForSelector(".drop.open .ap:not([hidden])"); await sleep(260); };
+const ap = (p, a) => `.drop.open .ap [data-ap="${a}"]`;
+const near = (x, y, tol) => Math.abs(x - y) <= tol;
+const noSideScroll = p => p.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+// the stretch of row i the way the brief defines it, worked out here from the page's rows and the beat map
+function stretch(R, i, E) {
+  let a = i, b = i;
+  if (R[i].mode !== "All Skate") { while (R[a - 1] && R[a - 1].mode === R[i].mode) a--; while (R[b + 1] && R[b + 1].mode === R[i].mode) b++; }
+  const c0 = R.slice(0, a).reduce((s, r) => s + r.n, 0), c1 = R.slice(0, b + 1).reduce((s, r) => s + r.n, 0);
+  return { a, b, t0: E[c0 / 8], t1: E[Math.min(c1 / 8, E.length - 1)], lead: E[c0 / 8 - 1] ?? 0 };
+}
+
+/* ---------- no audio configured ---------- */
+step("Without a song the page is as before");
+const none = await phone("none");
+ok(await none.page.isHidden("#ply"), "no player bar");
+ok(await none.page.evaluate(() => A.el === null && !document.body.classList.contains("has-ply")), "no Audio object, no extra padding");
+await click(none, cellSel(1));
+await none.page.waitForSelector(".drop.open .card");
+ok(await none.page.$(".ap") === null, "no practice row in the card");
+ok(await none.page.evaluate(() => !document.querySelector(".cell.now, [data-ap]")), "no playhead, no audio buttons");
+ok(none.wavs.length === 0, "no request for a song");
+await none.ctx.close();
+
+/* ---------- with the beat map ---------- */
+step("With a song and a beat map (390 px)");
+const m = await phone("map", { audio: { url, eights } });
+ok(await until(m, () => A.blob !== ""), "the song is fetched into a blob in the background");
+ok(await m.page.evaluate(async () => (await caches.keys()).includes("performance-audio") && !!(await (await caches.open("performance-audio")).match(AUDIO.url))), "and kept in the Cache API");
+ok(await m.page.isVisible("#ply") && await m.page.textContent("#ply-time") === "0:00 / 2:52", "player bar shows 0:00 / 2:52 (the Sheet's length until the file reports its own)");
+const R = await rows(m);
+ok(R.reduce((s, r) => s + r.n, 0) === COUNTS, `the Sheet adds up to ${COUNTS} counts`);
+ok(R.every((r, k) => near(r.as, eights[R.slice(0, k).reduce((s, x) => s + x.n, 0) / 8], 0.001)), "every row starts at its beat-map time");
+ok(R.slice(0, -1).every((r, k) => near(r.ae, R[k + 1].as, 0.001)), "and ends where the next one starts");
+ok(await m.page.$$eval("#ply button", bs => bs.filter(b => b.offsetParent).every(b => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().width >= 44)), "bar buttons are at least 44 px");
+ok(await m.page.$eval("#ply-s", e => e.getBoundingClientRect().height) >= 24, "the scrub line is at least 24 px to touch");
+ok(await m.page.evaluate(() => Math.abs(document.querySelector("#ply").getBoundingClientRect().bottom - innerHeight) < 1), "the bar sits on the bottom edge");
+await shot(m, "bar-idle-390");
+
+// pick blocks from the page's own rows
+const solo = R.filter(r => r.mode !== "All Skate").map(r => ({ r, s: stretch(R, r.i, eights) })).filter(x => x.r.i < R.length - 1);
+const short = solo.reduce((a, b) => b.s.t1 - b.s.t0 < a.s.t1 - a.s.t0 ? b : a);
+const other = solo.find(x => x.s.a !== short.s.a && x.s.t0 > 5 && x.s.t0 < 60);
+const S = short.s, O = other.s;
+console.log(`  (short block: row ${short.r.i} ${short.r.mode}, ${S.t0.toFixed(2)}-${S.t1.toFixed(2)} s; other: row ${other.r.i} ${other.r.mode}, from ${O.t0.toFixed(2)} s)`);
+
+step("Tapping a block while paused");
+await click(m, cellSel(short.r.i));
+await m.page.waitForSelector(".drop.open .ap:not([hidden])");
+await sleep(300);
+ok(await m.page.getAttribute(cellSel(short.r.i), "aria-expanded") === "true", "the card opens");
+ok(await m.page.evaluate(() => A.el.paused && A.el.currentTime === 0), "and the music stays paused at the start");
+ok(await m.page.textContent(ap(m, "play")) === "Play" && await m.page.getAttribute(ap(m, "loop"), "aria-pressed") === "false", "the card has Play, Loop (off), Lead-in and Speed");
+ok(await m.page.$eval(".drop.open .ap", e => [...e.querySelectorAll("button")].every(b => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().width >= 44)), "card buttons are at least 44 px");
+ok(await m.page.$eval(".drop.open .card", e => e.scrollWidth <= e.clientWidth), "nothing in the card overflows");
+await shot(m, "card-390");
+
+step("Play, jump, loop");
+await click(m, ap(m, "play"));
+ok(await until(m, ([a, b]) => A.el.currentTime >= a && A.el.currentTime < b && !A.el.paused, [S.t0, S.t0 + 1.5]) >= 0, "Play starts near the stretch start");
+await sleep(900);
+ok(await m.page.textContent(ap(m, "play")) === "Pause" && await m.page.$eval(ap(m, "play"), b => getComputedStyle(b.children[0]).display === "none" && getComputedStyle(b.children[1]).display !== "none"), "the card's button now says Pause, with the pause icon");
+ok(await m.page.evaluate(() => (b => getComputedStyle(b.children[0]).display === "none" && getComputedStyle(b.children[1]).display !== "none")(document.querySelector(".ply-go"))), "and the bar shows the pause icon");
+ok(await m.page.evaluate(i => document.querySelector(".cell.now")?.dataset.i == i, short.r.i), "the playhead is in the block being played");
+const pv = await m.page.evaluate(() => +document.querySelector(".cell.now").style.getPropertyValue("--p"));
+ok(pv > 0 && pv < 1, `the playhead variable is between 0 and 1 (${pv})`);
+await shot(m, "playing-390");
+await click(m, cellSel(other.r.i));
+ok(await until(m, ([a, b]) => A.el.currentTime >= a && A.el.currentTime < b, [O.t0, O.t0 + 1.5]) >= 0 && !(await m.page.evaluate(() => A.el.paused)), "tapping another block while playing jumps to it and keeps playing");
+ok(await m.page.getAttribute(cellSel(other.r.i), "aria-expanded") === "true", "and opens its card");
+await click(m, cellSel(short.r.i));
+await m.page.waitForSelector(".drop.open .ap:not([hidden])");
+ok(await until(m, ([a, b]) => A.el.currentTime >= a && A.el.currentTime < b, [S.t0, S.t0 + 1.5]) >= 0, "back on the short block");
+const open1 = await m.page.evaluate(() => document.querySelectorAll(".cell.now").length);
+ok(open1 === 1, "only one block has a playhead");
+await click(m, ap(m, "loop"));
+ok(await m.page.getAttribute(ap(m, "loop"), "aria-pressed") === "true" && await m.page.isVisible(".lp"), "Loop is on, and the bar shows the loop badge");
+{
+  const len = S.t1 - S.t0, seen = [];
+  const until_ = Date.now() + (len + 2.5) * 1000;
+  while (Date.now() < until_) { seen.push(await now(m)); await sleep(120); }
+  ok(seen.every(t => t >= S.t0 - 0.1 && t <= S.t1 + 0.4), `currentTime stayed inside ${S.t0.toFixed(2)}-${S.t1.toFixed(2)} for ${(len + 2.5).toFixed(1)} s (min ${Math.min(...seen).toFixed(2)}, max ${Math.max(...seen).toFixed(2)})`);
+  ok(seen.some((t, k) => k && t < seen[k - 1] - 0.5), "and it wrapped back at least once");
+}
+await shot(m, "loop-390");
+
+step("Speed");
+await click(m, ap(m, "slower")); await click(m, ap(m, "slower"));
+ok(await m.page.evaluate(() => A.el.playbackRate) === 0.8, "the card's minus twice sets playbackRate 0.8");
+ok(await m.page.textContent("#ply-rate") === "80%" && await m.page.textContent(".drop.open .stp b") === "80%", "the bar chip and the card both say 80%");
+ok(await m.page.evaluate(() => A.el.preservesPitch === true), "pitch is kept");
+await click(m, "#ply-rate");
+ok(await m.page.textContent("#ply-rate") === "70%" && await m.page.textContent(".drop.open .stp b") === "70%", "the bar chip steps down to 70% and the card follows");
+await click(m, ap(m, "faster"));
+ok(await m.page.evaluate(() => A.el.playbackRate) === 0.8, "plus goes back to 0.8");
+for (let k = 0; k < 4; k++) await click(m, "#ply-rate");  // 70 60 50 100
+ok(await m.page.evaluate(() => A.el.playbackRate) === 1 && await m.page.textContent("#ply-rate") === "100%", "the chip wraps from 50% to 100%");
+ok(await m.page.$eval(ap(m, "faster"), b => b.disabled), "plus is disabled at 100%");
+
+step("Lead-in");
+await click(m, ap(m, "loop"));  // loop off
+ok(await m.page.getAttribute(ap(m, "loop"), "aria-pressed") === "false" && await m.page.isHidden(".lp"), "Loop off hides the badge");
+await click(m, ".ply-go");
+ok(await m.page.evaluate(() => A.el.paused), "the bar's button pauses");
+await click(m, ap(m, "lead"));
+ok(await m.page.getAttribute(ap(m, "lead"), "aria-pressed") === "true", "Lead-in is on");
+await click(m, ap(m, "play"));
+ok(await until(m, ([a, b]) => A.el.currentTime >= a && A.el.currentTime < b && !A.el.paused, [S.lead, S.lead + 1.5]) >= 0, `Play starts one 8-count early (${S.lead.toFixed(2)} s, ${EIGHT.toFixed(2)} s before)`);
+await click(m, ap(m, "loop"));
+await sleep(300);
+{
+  const seen = [], until_ = Date.now() + (S.t1 - S.lead + 2) * 1000;
+  while (Date.now() < until_) { seen.push(await now(m)); await sleep(120); }
+  ok(seen.every(t => t >= S.lead - 0.1 && t <= S.t1 + 0.4) && seen.some((t, k) => k && t < seen[k - 1] - 0.5), "with lead-in each repeat wraps to the lead-in point");
+}
+await click(m, ap(m, "loop")); await click(m, ap(m, "lead"));
+await click(m, ".ply-go");
+
+step("A stretch of several rows: Solo Jazz 2");
+const sj = R.filter(r => r.mode === "Solo Jazz 2");
+if (sj.length < 2) ok(false, "the Sheet has Solo Jazz 2 rows");
+else {
+  const SJ = stretch(R, sj[0].i, eights);
+  ok(SJ.a === sj[0].i && SJ.b === sj[sj.length - 1].i, `Solo Jazz 2 is rows ${SJ.a}-${SJ.b}, one stretch`);
+  for (const r of sj) {
+    await click(m, cellSel(r.i));
+    await m.page.waitForSelector(".drop.open .ap:not([hidden])");
+    await sleep(260);
+    await click(m, ap(m, "loop"));
+    ok(await m.page.evaluate(([a, b]) => A.loop && A.loop.a === a && A.loop.b === b, [SJ.a, SJ.b]) && near(await now(m), SJ.t0, 0.05), `row ${r.i}: Loop arms all ${sj.length} rows and puts the playhead at their start`);
+    await click(m, ap(m, "loop"));
+    await click(m, cellSel(r.i));  // close
+  }
+  await click(m, cellSel(sj[1].i));
+  await m.page.waitForSelector(".drop.open .ap:not([hidden])");
+  await sleep(260);
+  await click(m, ap(m, "loop"));
+  await m.page.evaluate(t => { A.el.currentTime = t; }, SJ.t1 - 1.2);
+  await click(m, ".ply-go");
+  ok(await until(m, ([a, b]) => A.el.currentTime >= a && A.el.currentTime < b, [SJ.t0, SJ.t0 + 3]) >= 0 && await m.page.evaluate(() => !A.el.paused), "at the end of the third row it wraps to the start of the first");
+
+  step("Scrubbing");
+  const box = await m.page.$eval("#ply-s", e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y + r.height / 2, w: r.width }; });
+  const D = await m.page.evaluate(() => dur());
+  const mid = (SJ.t0 + SJ.t1) / 2;
+  await m.page.mouse.move(box.x + box.w * mid / D, box.y); await m.page.mouse.down(); await m.page.mouse.up();
+  ok(await m.page.evaluate(() => !!A.loop) && near(await now(m), mid, 1.2), "scrubbing inside the loop keeps it");
+  await shot(m, "loop-sj2-390");
+  await m.page.mouse.move(box.x + box.w * 0.9, box.y); await m.page.mouse.down();
+  ok(await m.page.$eval("#ply-s", e => e.classList.contains("drag")), "pressing the scrub line starts a drag");
+  await m.page.mouse.move(box.x + box.w * 0.92, box.y, { steps: 3 }); await m.page.mouse.up();
+  ok(await m.page.evaluate(() => A.loop === null) && await m.page.isHidden(".lp"), "scrubbing out of the loop turns it off");
+  ok(near(await now(m), D * 0.92, 2), "and the song is where the finger left it");
+  ok(await m.page.getAttribute(ap(m, "loop"), "aria-pressed") === "false", "the card's Loop shows off");
+}
+
+step("Taps on the bar and outside");
+// the page's own outside-tap listener may not be in this build yet, so stand one in
+await m.page.evaluate(() => document.addEventListener("click", e => { if (!e.target.closest(".card, .cell, #ply-nothing")) { cell = null; hi = null; apply(); } }));
+await click(m, "#ply-rate"); await click(m, ".ply-t"); await click(m, ".ply-go"); await click(m, ".ply-go");
+ok(await m.page.$eval(".drop.open", () => true).catch(() => false), "taps on the bar leave the open card open");
+await click(m, ap(m, "lead")); await click(m, ap(m, "lead"));
+ok(await m.page.$eval(".drop.open", () => true).catch(() => false), "so do taps on the card's own buttons");
+await click(m, "h1");
+ok(await m.page.$eval(".drop.open", () => true).catch(() => false) === false, "(control: a tap on the title does close it)");
+ok(await m.page.evaluate(() => A.el.paused === false), "closing a card does not stop the music");
+await click(m, ".ply-go");
+
+step("Same page, offline, the song comes from the cache");
+const m2 = await phone("offline", { ctx: m.ctx, audio: { url, eights }, route: "**/click.wav" });
+ok(await until(m2, () => A.blob !== "") >= 0, "the cached copy becomes a blob with the song request blocked");
+ok(m2.wavs.length >= 0 && await m2.page.evaluate(() => A.el.src.startsWith("blob:")), "and is the player's source");
+await m2.page.click(cellSel(short.r.i));
+await m2.page.waitForSelector(".drop.open .ap:not([hidden])");
+await sleep(260);
+await m2.page.click(ap(m2, "play"));
+ok(await until(m2, ([a, b]) => A.el.currentTime >= a && A.el.currentTime < b && !A.el.paused, [S.t0, S.t0 + 1.5]) >= 0, "it plays from there");
+await m2.page.close();
+await m.ctx.close();
+
+/* ---------- the Sheet's times ---------- */
+step("Without a beat map: the Sheet's Start and End");
+const f = await phone("sheet", { audio: { url, eights: [] } });
+const RF = await rows(f);
+ok(RF.every(r => near(r.as, r.s, 0.001) && near(r.ae, r.e, 0.001)), "every row uses its Start and End");
+const pick = RF.find(r => r.mode !== "All Skate" && r.s > 20 && r.s < 80);
+await f.page.click(cellSel(pick.i));
+await f.page.waitForSelector(".drop.open .ap:not([hidden])");
+await f.page.click(ap(f, "lead"));
+await f.page.click(ap(f, "play"));
+const go = await f.page.evaluate(() => { const w = win(span(cell)); return w.go; });
+ok(near(go, Math.max(0, await f.page.evaluate(i => model.rows[i].as, pick.i) - EIGHT), 0.3), `lead-in is 8 * 60 / BPM before (${go.toFixed(2)} s)`);
+ok(await until(f, ([a, b]) => A.el.currentTime >= a && A.el.currentTime < b && !A.el.paused, [go, go + 1.5]) >= 0, "Play starts there");
+await f.ctx.close();
+
+step("No Cache API: it streams");
+const st = await phone("stream", { audio: { url, eights }, init: () => { Object.defineProperty(window, "caches", { get: () => undefined }); } });
+await sleep(600);
+ok(await st.page.evaluate(() => A.blob === "" && !A.el.src), "no blob, no source yet");
+await st.page.click(cellSel(short.r.i));
+await st.page.waitForSelector(".drop.open .ap:not([hidden])");
+await sleep(260);
+await st.page.click(ap(st, "play"));
+ok(await until(st, ([a, b]) => A.el.currentTime >= a && A.el.currentTime < b && !A.el.paused, [S.t0, S.t0 + 2]) >= 0 && await st.page.evaluate(() => A.el.src.endsWith("click.wav")), "Play streams the file and starts near the stretch");
+await st.ctx.close();
+
+step("A song that is not there");
+const bad = await phone("missing", { audio: { url: "shots/nope.wav", eights }, route: undefined });
+await bad.page.click(cellSel(short.r.i));
+await bad.page.waitForSelector(".drop.open .ap:not([hidden])");
+await bad.page.click(ap(bad, "play"));
+ok(await until(bad, () => /Can't/.test(document.querySelector("#ply-time").textContent)) >= 0, "the bar says so");
+ok(await bad.page.isVisible(cellSel(short.r.i)) && await bad.page.getAttribute(cellSel(short.r.i), "aria-expanded") === "true", "and the map still works");
+await bad.ctx.close();
+
+/* ---------- other sizes ---------- */
+for (const width of [320, 390, 1280]) {
+  step(`Looks at ${width} px`);
+  const v = await phone("w" + width, { width, height: width < 900 ? 700 : 800, audio: { url, eights } });
+  await until(v, () => A.blob !== "");
+  ok(await noSideScroll(v), "no sideways scroll");
+  if (width !== 390) await shot(v, `bar-idle-${width}`);
+  await v.page.click(cellSel(short.r.i));
+  await v.page.waitForSelector(".drop.open .ap:not([hidden])");
+  await sleep(300);
+  ok(await v.page.$eval(".drop.open .ap", e => { const w = e.getBoundingClientRect().width; return [...e.querySelectorAll("button")].every(b => { const r = b.getBoundingClientRect(); return r.height >= 44 && r.width >= 44 && r.right <= e.getBoundingClientRect().right + 0.5; }) && w > 0; }), "card buttons are 44 px and inside the card");
+  ok(await v.page.$eval(".drop.open .ap", e => [...e.querySelectorAll("button")].every(b => b.scrollWidth <= b.clientWidth + 1)), "no button text is clipped");
+  await v.page.click(ap(v, "play"));
+  await until(v, () => !A.el.paused && A.el.currentTime > 0);
+  await v.page.click(ap(v, "loop"));
+  await v.page.click(ap(v, "slower"));
+  await sleep(700);
+  if (width !== 390) { await shot(v, `playing-loop-${width}`); }
+  else await shot(v, "playing-loop-390");
+  await v.page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await sleep(200);
+  ok(await v.page.evaluate(() => { const f = document.querySelector("footer").getBoundingClientRect(), b = document.querySelector("#ply").getBoundingClientRect(); return f.bottom <= b.top + 1; }), "the footer scrolls clear of the bar");
+  if (width === 320) await shot(v, "footer-320");
+  await v.ctx.close();
+}
+
+await browser.close();
+if (errors.length) { console.log("\npage errors:"); [...new Set(errors)].forEach(e => console.log("  " + e)); }
+ok(errors.length === 0, "no page errors");
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
