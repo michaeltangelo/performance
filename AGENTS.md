@@ -78,6 +78,10 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
   one. With it, and a count on every Sheet row, a row that starts after `c` counts starts at `eights` at index `c / 8`
   (linear between neighbours); it ends where the next row starts. Otherwise a row uses the Sheet's `Start` / `End`. A
   row with no usable time gets no controls (`audioTimes()`).
+- The beat map belongs to one file: a different upload or edit of the song needs a new one. It was made with librosa's
+  beat tracker (613 beats, about 215 BPM) and checked against the form (32-bar AABA choruses); every eighth beat from
+  the first is an entry, moved 0.04 s early so count 1 is not clipped. The song file itself is never committed here
+  (public repo); `HANDOFF.md` says where it is.
 - A stretch is what a block plays and loops: the tapped row plus the rows right before and after with the same Mode,
   except All Skate (so tapping any "Solo Jazz 2" row loops all three). Lead-in is one 8-count earlier: the previous
   index of `eights`, or `8 * 60 / BPM` s (2.2 s if unknown), clamped at 0.

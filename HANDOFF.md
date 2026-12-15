@@ -20,9 +20,23 @@ Last updated 2026-12-15. The class is on 2026-12-16, evening Malaysia time (abou
 ## Audio player (not live)
 
 Built on branch `wip/audio-player` (not on `main`), switched off until `AUDIO.url` is set. See "Audio" in `AGENTS.md`.
-Next steps: Michael's MP3; the beat map (`eights`, seconds of every 8-count start); hosting the file (Firebase Hosting
-of this project; the server must answer Range requests); a check on a real phone (iPhone play-in-tap, lock-screen
-controls, slow-down pitch, offline reopen).
+
+- The beat map (`AUDIO.eights`) is in the page already, made from the song file on 2026-12-15. Michael has not yet
+  confirmed by ear that loops start on count 1.
+- The song file is not in this repo and must never be committed (the repo is public). It is on the devbox at
+  `~/media-share/files/blow-top.mp3` (192 kbps MP3 from the YouTube link in the header), served to the tailnet only at
+  `https://devbox.swordtail-degree.ts.net:8445/files/blow-top.html` (download and slowed-down playback for Michael).
+- A copy of the branch's page with the song switched on is at
+  `https://devbox.swordtail-degree.ts.net:8445/files/performance-test.html` (tailnet only, real database), for
+  Michael to try on his phone. Rebuild it after changing the branch: copy `index.html` there with
+  `url: "blow-top.mp3"`.
+- Open decision (Michael's): dancers can only use the player if the file is reachable from the public page, which
+  publishes it. On 2026-12-15 he said the file is for this class only and not to be published, so nothing has been
+  hosted publicly. If he wants the player live: Firebase Hosting of this project (CORS header, long cache), set
+  `AUDIO.url`, merge to `main`.
+- The Sheet's Start / End times are up to 2 s off the beat map in places (for example Chorus 4 starts at 1:56, the
+  Sheet says 1:54). Offered to correct them; not done.
+- Not verified: a real phone (iPhone play-in-tap, lock-screen controls, slow-down pitch, offline reopen).
 
 ## Before the class
 
