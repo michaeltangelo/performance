@@ -383,13 +383,13 @@ const ALL = "All Skate";
 // The song as a file the page plays. url "" hides every audio control.
 // eights: where each 8-count starts in that file, in seconds (counts 1, 9, 17, ...), plus the end of the last one. Empty: times come from the Sheet's Start and End.
 // These are for "Blow Top" as uploaded at the YouTube link in the header (172.2 s): librosa's beats, each start 0.04 s early so count 1 is not clipped.
-const AUDIO = { url: "", eights: [
+const AUDIO = { url: "https://perf-session-a7e783.web.app/blow-top.mp3", eights: [
   0.22, 2.43, 4.74, 7.02, 9.25, 11.49, 13.73, 15.96, 18.2, 20.42, 22.67, 24.92, 27.15, 29.37, 31.59, 33.8,
   36.01, 38.25, 40.49, 42.79, 45.0, 47.19, 49.41, 51.61, 53.9, 56.16, 58.37, 60.68, 62.87, 65.07, 67.26, 69.46,
   71.63, 73.85, 76.06, 78.27, 80.52, 82.79, 85.01, 87.27, 89.53, 91.78, 94.01, 96.26, 98.49, 100.72, 102.95, 105.18,
   107.42, 109.65, 111.86, 114.11, 116.29, 118.5, 120.73, 122.96, 125.19, 127.43, 129.64, 131.88, 134.12, 136.38, 138.59, 140.79,
   142.99, 145.22, 147.45, 149.68, 151.92, 154.15, 156.37, 158.6, 160.8, 163.05, 165.3, 167.53, 169.73, 172.0] };
-if (EMU != null && window.__audio) Object.assign(AUDIO, window.__audio);  // local tests only
+if (EMU != null) Object.assign(AUDIO, window.__audio || { url: "" });  // local tests (?emu=): no song unless the test brings one
 // Same hues as the Sheet (red, orange, yellow, green, teal, blue, purple, magenta, tan), brightened for a dark page.
 const COLORS = {
   "Spotlight 1": "#ff7a7a", "Spotlight 2": "#ffa25e", "Spotlight 3": "#ffd44f",
