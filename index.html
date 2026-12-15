@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b0b0d">
-<title>Jam Circle</title>
+<title>Performance Day</title>
 <style>
   :root {
     --bg: #0b0b0d; --panel: #16161a; --cell: #23232a; --line: #26262d;
@@ -23,14 +23,21 @@
   .wrap { max-width: 600px; margin: 0 auto;
     padding: calc(28px + env(safe-area-inset-top)) 16px calc(36px + env(safe-area-inset-bottom)); }
   .t { font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .label, h2 { font-size: 11px; font-weight: 600; letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted); margin: 0; }
+  .label { font-size: 11px; font-weight: 600; letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted); margin: 0; }
 
   /* header */
-  h1 { font-size: clamp(2.1rem, 10vw, 2.9rem); line-height: 1.05; letter-spacing: -0.035em; font-weight: 700; margin: 8px 0 0; }
-  .sub { margin: 8px 0 0; color: var(--muted); font-size: 0.93rem; }
-  .stats { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
-  .stats li { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px;
-    font-variant-numeric: tabular-nums; }
+  h1 { font-size: clamp(1.9rem, 9vw, 2.75rem); line-height: 1.05; letter-spacing: -0.035em; font-weight: 700; margin: 0; }
+  h2 { font-size: 1.15rem; line-height: 1.2; letter-spacing: -0.01em; font-weight: 650; margin: 0; }
+  .song { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin: 10px 0 0; }
+  .song b { font-size: 1.05rem; font-weight: 650; }
+  .song span { font-size: 0.93rem; color: var(--muted); }
+  .stats { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
+  #stats { display: contents; }
+  .stats i, .stats a { font-size: 12px; font-style: normal; color: var(--muted); border: 1px solid var(--line); border-radius: 999px;
+    padding: 3px 11px; font-variant-numeric: tabular-nums; text-decoration: none; }
+  .stats a { color: var(--ink); border-color: #3a3a44; }
+  .stats a::after { content: " ↗"; color: var(--muted); }
+  @media (hover: hover) { .stats a:hover { border-color: var(--muted); } }
 
   /* song map: one line per chorus, block width = counts */
   .cols { margin-top: 26px; }
@@ -45,8 +52,9 @@
   .spacer { flex: var(--w) 1 0; }
   .cell { flex: var(--w) 1 0; min-width: 0; height: 42px; position: relative; overflow: hidden;
     display: flex; align-items: center; justify-content: center;
-    background: var(--c, var(--cell)); color: #111114; font-size: 12px; font-weight: 700; letter-spacing: 0.02em;
+    background: var(--c, var(--cell)); color: #111114; font-size: 11px; font-weight: 700; line-height: 1.15;
     transition: opacity 0.18s; }
+  .lab { display: block; text-align: center; text-wrap: balance; }
   .phrase .cell:first-child { border-radius: 8px 0 0 8px; }
   .phrase .cell:last-child { border-radius: 0 8px 8px 0; }
   .phrase .cell:only-child { border-radius: 8px; }
@@ -60,28 +68,28 @@
   .drop > div { overflow: hidden; min-height: 0; }
   .card { margin-top: 10px; background: var(--panel); border-radius: 12px; padding: 12px 14px 13px; }
   .card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-  .who { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+  .who { display: flex; align-items: flex-start; gap: 8px; font-weight: 650; }
+  .who .dot, .g-row .dot { margin-top: 6px; }
   .who small { font-weight: 400; font-size: 13px; color: var(--muted); }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c, #5a5a66); flex: none; }
   .card .t { font-size: 13px; color: var(--muted); }
   .meta { font-size: 13px; color: var(--muted); margin-top: 2px; }
-  .names { margin-top: 9px; }
   .note { margin: 9px 0 0; font-size: 14px; color: var(--muted); }
 
   /* cast */
-  .cast-head { display: flex; justify-content: space-between; align-items: baseline; margin: 40px 0 10px; }
+  .cast-head { display: flex; justify-content: space-between; align-items: baseline; margin: 40px 0 12px; }
   .cast-head span { font-size: 12px; color: var(--faint); }
   .group { border-top: 1px solid var(--line); }
   .group:last-child { border-bottom: 1px solid var(--line); }
   .g-head { display: block; width: 100%; text-align: left; padding: 13px 0 12px; }
-  .g-row { display: flex; align-items: center; gap: 10px; }
+  .g-row { display: flex; align-items: flex-start; gap: 10px; }
   .g-name { font-weight: 600; margin-right: auto; }
-  .g-row .t { font-size: 13px; color: var(--muted); }
+  .g-row .t { font-size: 13px; line-height: 22px; color: var(--muted); }
   .chev { width: 14px; height: 14px; flex: none; color: var(--faint); transition: transform 0.2s; }
+  .g-row .chev { margin-top: 4px; }
   [aria-expanded="true"] .chev, details[open] .chev { transform: rotate(180deg); }
   .track { display: block; position: relative; height: 3px; border-radius: 2px; background: var(--line); margin-top: 11px; }
   .track i { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 2px; background: var(--c); }
-  .g-names { display: block; margin-top: 10px; font-size: 14px; }
   .g-more { padding: 0 0 13px; font-size: 13px; color: var(--muted); }
   .g-more p { margin: 4px 0 0; }
 
@@ -108,8 +116,8 @@
   @media (min-width: 920px) {
     .wrap { max-width: 1000px; padding-top: 56px; }
     .cols { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 64px; align-items: start; }
-    .key { height: 18px; }
-    .cast-head { margin: 0 0 16px; height: 18px; }
+    .key { height: 24px; }
+    .cast-head { margin: 0 0 14px; height: 24px; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
@@ -117,10 +125,13 @@
 <body>
 <div class="wrap">
   <header>
-    <p class="label">Jam Circle</p>
-    <h1 id="title">&nbsp;</h1>
-    <p class="sub" id="sub"></p>
-    <ul class="stats" id="stats"></ul>
+    <h1>Performance Day</h1>
+    <p class="song"><b id="title"></b><span id="sub"></span></p>
+    <div class="stats">
+      <span id="stats"></span>
+      <a href="https://open.spotify.com/track/1DaY7a6D3JaZf9I7U6hpqe" target="_blank" rel="noopener">Spotify</a>
+      <a href="https://www.youtube.com/watch?v=CD7DAhUwzSc" target="_blank" rel="noopener">YouTube</a>
+    </div>
   </header>
   <main id="main"><div class="cols"><div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></div></main>
   <footer>
@@ -139,7 +150,7 @@ const COLORS = {
   "Spotlight 4": "#86e07f", "Spotlight 5": "#4fd9c2", "Spotlight 6": "#74b4ff",
   "Spotlight 7": "#ad9eff", "Solo Jazz 1": "#ff85c8", "Solo Jazz 2": "#dcbf92",
 };
-const CACHE = "jam-circle:data";
+const CACHE = "performance:data";
 const CHEV = '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg>';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -148,9 +159,22 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;"
 const secs = t => { const m = /^(\d+):(\d{2})$/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : NaN; };
 const clock = ms => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const colorFor = m => COLORS[m] || "#c9c4ba";
-const names = s => (s || "").split(/\s*\n\s*/).filter(Boolean).join(", ");
 // "Spotlight 3" -> "S3", "Solo Jazz 2" -> "SJ2"
 const abbr = m => { const x = /^(.*?)\s*(\d+)$/.exec(m); return (x ? x[1] : m).split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase()).join("") + (x ? x[2] : ""); };
+
+// Dancers cell -> people ("John, Barbara" / "John & Barbara" / one per line)
+const people = s => (s || "").split(/\s*(?:[,;\n\/&]|\band\b)\s*/i).map(x => x.trim()).filter(Boolean);
+const joinNames = a => a.length === 2 ? a.join(" & ") : a.join(", ");
+const initials = name => name.split(/\s+/).map(w => /^\d+$/.test(w) ? w : w[0].toUpperCase()).join("");
+const dancers = mode => { const g = model.castBy[mode]; return g ? joinNames(people(g.Dancers)) : ""; };
+// What a block can say, longest first; fit() keeps the first one that fits the block.
+function labels(mode) {
+  const ps = people((model.castBy[mode] || {}).Dancers);
+  if (!ps.length) return [abbr(mode)];
+  const firsts = ps.map(n => n.split(/\s+/)[0]);
+  return [...new Set([joinNames(ps), joinNames(firsts), ps.map(initials).join("·\u200b"),
+    firsts.map(f => f[0].toUpperCase()).join("·\u200b"), abbr(mode)])];
+}
 
 let model = null, shown = "", busy = false;
 let cell = null;   // index of the open block in the map
@@ -247,13 +271,12 @@ function show(data, at) {
   if (group && !model.castBy[group]) group = null;
   if (hi && !model.rows.some(r => r.Mode === hi)) hi = null;
 
-  const [title, ...artist] = (model.intro[0] || "Jam Circle").split("·");
+  const [title, ...artist] = (model.intro[0] || "").split("·");
   $("#title").textContent = title.trim();
   $("#sub").textContent = artist.join("·").trim();
-  document.title = title.trim() + " · Jam Circle";
   const bpm = /(\d+)\s*BPM/i.exec(model.intro[1] || "");
   const last = model.rows[model.rows.length - 1];
-  $("#stats").innerHTML = [bpm && bpm[1] + " BPM", last && last.End].filter(Boolean).map(s => `<li>${esc(s)}</li>`).join("");
+  $("#stats").innerHTML = [bpm && bpm[1] + " BPM", last && last.End].filter(Boolean).map(s => `<i>${esc(s)}</i>`).join("");
 
   const map = model.lines.map(l => `<div class="line" data-l="${l.i}">
       <div class="line-head"><span class="label">${esc(l.name)}</span><span class="t">${esc(l.start)}</span></div>
@@ -270,12 +293,12 @@ function show(data, at) {
       if (prev && r.s <= prev[1]) prev[1] = Math.max(prev[1], r.e); else spans.push([r.s, r.e]);
     }
     const segs = spans.map(([s, e]) => `<i style="left:${(s / model.length * 100).toFixed(2)}%;width:${((e - s) / model.length * 100).toFixed(2)}%"></i>`).join("");
-    const where = [g["Dances in"], g.Counts && g.Counts + " counts"].filter(Boolean).map(esc).join(" · ");
+    const who = dancers(g.Group);
+    const where = [who && g.Group, g["Dances in"], g.Counts && g.Counts + " counts"].filter(Boolean).map(esc).join(" · ");
     return `<div class="group" data-mode="${esc(g.Group)}" style="--c:${colorFor(g.Group)}">
       <button type="button" class="g-head" aria-expanded="false">
-        <span class="g-row"><i class="dot"></i><span class="g-name">${esc(g.Group)}</span><span class="t">${esc(g.Time)}</span>${CHEV}</span>
+        <span class="g-row"><i class="dot"></i><span class="g-name">${esc(who || g.Group)}</span><span class="t">${esc(g.Time)}</span>${CHEV}</span>
         <span class="track">${segs}</span>
-        ${g.Dancers ? `<span class="g-names">${esc(names(g.Dancers))}</span>` : ""}
       </button>
       <div class="drop" aria-hidden="true"><div><div class="g-more">${where}${g.Notes ? `<p>${esc(g.Notes)}</p>` : ""}</div></div></div>
     </div>`;
@@ -292,31 +315,45 @@ function show(data, at) {
         <div class="key"><i></i><span>${ALL} · everyone</span><span>Tap a block</span></div>
         ${map}
       </section>
-      ${model.cast.length ? `<section aria-label="Cast">
-        <div class="cast-head"><h2>Cast</h2>${anyCast ? "" : "<span>Not cast yet</span>"}</div>
+      ${model.cast.length ? `<section aria-label="Spotlights">
+        <div class="cast-head"><h2>Spotlights</h2>${anyCast ? "" : "<span>No names yet</span>"}</div>
         ${cast}
       </section>` : ""}
     </div>${notes}`;
   apply();
+  fit();
+}
+
+// Put the dancers' names in each block, falling back to first names, initials, then "S1".
+function fit() {
+  $$(".cell[data-labels]").forEach(el => {
+    const lab = el.firstElementChild, max = el.clientWidth - 8;
+    if (max <= 0) return;
+    lab.style.maxWidth = max + "px";
+    for (const text of JSON.parse(el.dataset.labels)) {
+      lab.textContent = text;
+      if (lab.scrollWidth <= max && lab.offsetHeight <= 27) break;  // no clipped word, two lines at most
+    }
+  });
 }
 
 function block(r) {
-  const all = r.Mode === ALL;
+  const all = r.Mode === ALL, who = dancers(r.Mode) || r.Mode;
   return `<button type="button" class="cell" data-i="${r.i}" data-mode="${esc(r.Mode)}" aria-expanded="false"
-    aria-label="${esc(`${r.Section}, ${r.Mode}, ${r.Start} to ${r.End}`)}" title="${esc(`${r.Section} · ${r.Mode}`)}"
-    style="--w:${r.w}${all ? "" : ";--c:" + colorFor(r.Mode)}">${all ? "" : esc(abbr(r.Mode))}</button>`;
+    aria-label="${esc(`${r.Section}, ${who}, ${r.Start} to ${r.End}`)}" title="${esc(`${r.Section} · ${who}`)}"
+    ${all ? "" : `data-labels="${esc(JSON.stringify(labels(r.Mode)))}" `}style="--w:${r.w}${all ? "" : ";--c:" + colorFor(r.Mode)}">${
+    all ? "" : `<span class="lab">${esc(abbr(r.Mode))}</span>`}</button>`;
 }
 
 function card(r) {
   const all = r.Mode === ALL;
-  const g = model.castBy[r.Mode];
-  const meta = [r.phrase, r.extra, r.Counts && r.Counts + " counts"].filter(Boolean).map(esc).join(" · ");
+  const who = dancers(r.Mode);
+  const meta = [who && r.Mode, r.phrase, r.extra, r.Counts && r.Counts + " counts"].filter(Boolean).map(esc).join(" · ");
   return `<div class="card-top">
-      <span class="who"><i class="dot"${all ? "" : ` style="--c:${colorFor(r.Mode)}"`}></i>${esc(r.Mode)}${all ? " <small>everyone</small>" : ""}</span>
+      <span class="who"><i class="dot"${all ? "" : ` style="--c:${colorFor(r.Mode)}"`}></i><span>${esc(who || r.Mode)}${all ? " <small>everyone</small>" : ""}</span></span>
       <span class="t">${esc(r.Start)}–${esc(r.End)}</span>
     </div>
     ${meta ? `<div class="meta">${meta}</div>` : ""}
-    ${g && g.Dancers ? `<div class="names">${esc(names(g.Dancers))}</div>` : ""}
     ${r["Music notes"] ? `<p class="note">${esc(r["Music notes"])}</p>` : ""}`;
 }
 
@@ -358,6 +395,7 @@ $("#main").addEventListener("click", e => {
 
 $("#edit").href = `https://docs.google.com/spreadsheets/d/${SHEET}/edit#gid=${TABS.song}`;
 $("#reload").onclick = load;
+addEventListener("resize", fit);
 // Pick up Sheet edits when someone comes back to the tab.
 document.addEventListener("visibilitychange", () => { if (!document.hidden && model && Date.now() - model.at > 60000) load(); });
 
