@@ -125,6 +125,8 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
   card, one row: Play, Loop, Lead-in, Speed stepper. The card row is built once and changed in place, so a tapped
   button is never replaced. The bar stops its clicks at the bar (a tap on it must not close the open card). The playhead
   is a class (`now`) and `--p` on the block, moved from one `requestAnimationFrame` loop that runs only while playing.
+- The bar's Play, pressed while paused with a card open, starts that card's row from its own start (lead-in if on), not from
+  where the music stopped; with no card open it resumes. The lock screen's play always resumes.
 - A tap on a block while the music is paused never starts it: people tap blocks in class just to join a group and their
   phone must stay silent. While it plays, a tap that opens a card plays from that row's own start
   (Play and Loop in the card take the whole stretch). Moving the playhead out of a
