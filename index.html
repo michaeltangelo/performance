@@ -184,13 +184,9 @@
   .x { display: grid; place-items: center; min-width: 40px; height: 40px; margin-right: -12px; color: var(--muted); }
   .x.armed { margin-right: 0; padding: 0 2px; color: #ff8585; font-size: 13px; font-weight: 650; }
   .danger { display: block; width: 100%; height: 44px; margin-top: 10px; border-radius: 999px; border: 1px solid #4b2a2f; color: #ff8585; font-size: 14px; font-weight: 600; }
-  .g-all { margin: 0 0 6px; }
-  .g-all .pill { flex: 1; justify-content: center; height: 40px; }
-  .gs { min-width: 76px; height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 700; flex: none; }
-  .gs.on { background: var(--c); color: #111114; }
-  .gs.off { border: 1px solid #3c3c46; color: var(--muted); }
-  .p-row .gn { margin-right: auto; font-weight: 600; }
-  .p-row.shut .gn { color: var(--muted); }
+  .morph { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .morph .row { margin-top: 8px; }
+  .morph .pill { flex: 1; justify-content: center; height: 44px; }
   .danger.armed { background: #ff7a7a; border-color: #ff7a7a; color: #111114; }
 
   /* avatars: the picture beside a name, or an initial for a name an admin typed in */
@@ -323,7 +319,6 @@
     <div class="tools">
       <button type="button" class="pill" data-tool="timer" aria-expanded="false">Timer</button>
       <button type="button" class="pill" data-tool="people" aria-expanded="false">People <b id="n-on"></b></button>
-      <button type="button" class="pill" data-tool="groups" aria-expanded="false">Groups <b id="n-open"></b></button>
       <button type="button" class="pill" id="lock" aria-pressed="false">Lock</button>
       <button type="button" class="pill" id="peek" aria-pressed="false">Preview</button>
     </div>
@@ -346,10 +341,6 @@
     <div class="drop" id="tool-people" aria-hidden="true"><div><div class="card">
       <div id="plist"></div>
       <button type="button" class="danger" id="clear">Clear everything</button>
-    </div></div></div>
-    <div class="drop" id="tool-groups" aria-hidden="true"><div><div class="card">
-      <div class="row g-all"><button type="button" class="pill" data-gall="open">Open all</button><button type="button" class="pill" data-gall="close">Close all</button></div>
-      <div id="glist"></div>
     </div></div></div>
   </section>
   <main id="main"><div class="cols"><div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></div></main>
@@ -427,7 +418,11 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const secs = t => { const m = /^(\d+):(\d{2})$/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : NaN; };
 const clock = ms => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-const colorFor = m => COLORS[m] || "#c9c4ba";
+const colorFor = m => (model && model.color[m]) || COLORS[m] || "#c9c4ba";
+// Colors for groups the admin adds in class, none of them a Sheet hue.
+const EXTRA = ["#c8e86b", "#7fe0ff", "#f0a6ff", "#e4e4ec", "#ffb08a", "#b9b26a", "#9fb4ff", "#ff9fb3"];
+// A group's database id: the Sheet's name for a Sheet group ("spotlight-3", even if it is shown as Spotlight 4), the row key for an added one.
+const gid = m => (model && model.gid[m]) || slug(m);
 // "Spotlight 3" -> "S3", "Solo Jazz 2" -> "SJ2"
 const abbr = m => { const x = /^(.*?)\s*(\d+)$/.exec(m); return (x ? x[1] : m).split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase()).join("") + (x ? x[2] : ""); };
 // Swap an element's HTML only when it changed, so a field someone is typing in is left alone.
@@ -538,14 +533,14 @@ let group = null;  // name of the open group in the cast list
 let hi = null;     // group highlighted in the map (the last one picked in either place)
 
 // Live session state. people: id -> { name, conns }, claims: group id -> person id -> time joined.
-const live = { ok: false, loaded: false, fail: false, people: {}, claims: {}, notes: {}, closed: {}, timer: null, msg: null, locked: false, skew: 0 };
+const live = { ok: false, loaded: false, fail: false, people: {}, claims: {}, notes: {}, modes: {}, timer: null, msg: null, locked: false, skew: 0 };
 let fb = null;      // the database SDK, once it has loaded
 let conn = null;    // this phone's presence entry under people/<me>/conns
 let me = null;      // { id, name } once a name is entered
 let admin = false;  // the admin tools are on: boss, and not previewing
 let boss = false;   // this phone has the admin code
 let peek = false;   // the admin is previewing the page as a dancer sees it
-let tool = null;    // open admin dropdown: "timer", "people" or "groups"
+let tool = null;    // open admin dropdown: "timer" or "people"
 let armed = null;   // a destructive button waiting for its second tap
 let pending = null; // group to join once a name is entered
 let editing = null; // admin: { id, text } of the line description being edited
@@ -554,7 +549,7 @@ let lost = Date.now(), ticking = 0, ran = null, rang = null;
 // Who dances in a group, in the order they joined.
 function roster(mode) {
   if (!LIVE) return people((model.castBy[mode] || {}).Dancers).map(name => ({ id: name, name }));
-  const c = live.claims[slug(mode)] || {};
+  const c = live.claims[gid(mode)] || {};
   return Object.keys(c).sort((a, b) => c[a] - c[b] || (a < b ? -1 : 1))
     .map(id => { const p = live.people[id] || {}, mine = !!me && id === me.id;
       return { id, name: p.name || id, avatar: p.avatar || (mine ? me.avatar : undefined), me: mine }; });
@@ -633,6 +628,40 @@ function build(data, at) {
       phrase: (k < 0 ? tail : tail.slice(0, k)).trim(),
       extra: k < 0 ? "" : tail.slice(k + 1).replace(/\)\s*$/, "").trim() };
   });
+  // Groups the admin added in class: an All Skate row turned into a new group (modes/<row key> = "Spotlight", ...).
+  // Each kind is numbered again in song order, so a new group between Spotlight 2 and 3 is Spotlight 3 and the rest move up.
+  const kindOf = name => { const m = /^(.*\S)\s+(\d+)$/.exec(name || ""); return m ? m[1] : null; };
+  const kinds = [...new Set(data.cast.map(g => kindOf(g.Group)).filter(Boolean))];
+  const gidBy = {}, color = {}, add = [];
+  for (const r of rows) {
+    r.sheetMode = r.Mode;
+    const k = r.Mode === ALL && LIVE && live.modes[rowKey(r)];
+    if (k && kinds.includes(k)) { r.added = k; r.gidRaw = rowKey(r); add.push(r); }
+    else r.gidRaw = r.Mode === ALL ? null : slug(r.Mode);
+  }
+  const rename = {};  // group id -> name shown
+  for (const k of kinds) {
+    if (!add.some(r => r.added === k)) continue;
+    const first = {};
+    rows.forEach(r => { if (r.gidRaw && (r.added === k || (!r.added && kindOf(r.Mode) === k)) && !(r.gidRaw in first)) first[r.gidRaw] = r.i; });
+    data.cast.forEach(g => { const id = slug(g.Group); if (kindOf(g.Group) === k && !(id in first)) first[id] = Infinity; });
+    Object.keys(first).sort((a, b) => first[a] - first[b]).forEach((id, n) => rename[id] = k + " " + (n + 1));
+  }
+  const used = new Set();  // each added group keeps its color: picked from its row key, the next free one on a clash
+  for (const r of add) {
+    let h = [...r.gidRaw].reduce((n, ch) => n * 31 + ch.charCodeAt(0) >>> 0, 7) % EXTRA.length;
+    for (let t = 0; t < EXTRA.length && used.has(h); t++) h = (h + 1) % EXTRA.length;
+    used.add(h); color[r.gidRaw] = EXTRA[h];
+  }
+  for (const r of rows) if (r.gidRaw) {
+    const name = rename[r.gidRaw] || r.Mode;
+    if (!r.added) color[r.gidRaw] = COLORS[r.Mode];
+    r.Mode = name; gidBy[name] = r.gidRaw;
+  }
+  const cast = data.cast.map(g => { const id = slug(g.Group), name = rename[id] || g.Group; gidBy[name] = id; color[id] = color[id] || COLORS[g.Group]; return { ...g, Group: name, sheet: g.Group }; })
+    .concat(add.map(r => ({ Group: r.Mode, Type: r.added, "Dances in": r.Section, Time: `${r.Start}–${r.End}`, Counts: r.Counts, added: true })));
+  const at0 = g => { const r = rows.find(r => r.Mode === g.Group); return r ? r.i : Infinity; };
+  cast.sort((a, b) => kinds.indexOf(kindOf(a.Group)) - kinds.indexOf(kindOf(b.Group)) || at0(a) - at0(b));
   const byCounts = rows.every(r => r.n > 0);
   const lines = [];
   for (const r of rows) {
@@ -643,19 +672,25 @@ function build(data, at) {
     if (!p || !r.phrase || p.name !== r.phrase) l.phrases.push(p = { name: r.phrase, rows: [], total: 0 });
     p.rows.push(r); p.total += r.w; l.total += r.w; r.line = l.i;
   }
-  return { ...data, at, rows, lines,
+  return { ...data, cast, at, rows, lines, kinds, gid: gidBy,
+    color: Object.fromEntries(Object.entries(gidBy).map(([name, id]) => [name, color[id]])),
     widest: Math.max(1, ...lines.map(l => l.total)),
     length: Math.max(1, ...rows.map(r => r.e).filter(n => !isNaN(n))),
-    castBy: Object.fromEntries(data.cast.map(g => [g.Group, g])) };
+    castBy: Object.fromEntries(cast.map(g => [g.Group, g])) };
 }
 
 /* ---------- render ---------- */
 // Each dropdown has three slots: details, the admin's add-a-name field, then Join / Leave.
 const SLOTS = "<div></div><div></div><div></div>";
 
+let raw = null;  // the Sheet's data as last loaded: rebuilt when the admin adds or removes a group
 function show(data, at) {
-  const sig = JSON.stringify(data);
+  const sig = JSON.stringify([data, LIVE ? live.modes : 0]);
+  const was = model ? [group, hi].map(m => m && model.gid[m]) : [];
+  raw = data;
   model = build(data, at);
+  const back = id => id && Object.keys(model.gid).find(m => model.gid[m] === id) || null;  // the same group under its new number
+  if (was.length) { group = back(was[0]); hi = back(was[1]); }
   if (AUDIO.url) audioTimes();
   if (sig === shown) return;
   shown = sig;
@@ -704,7 +739,7 @@ function show(data, at) {
         ${cast}
       </section>` : ""}
     </div>`;
-  paint();  // the admin's lists need the groups too
+  paint();  // the admin's people list needs the groups too
   if (A.el) { A.row = -2; paintA(); }  // new blocks: draw the playhead again
 }
 
@@ -754,13 +789,10 @@ function adder(mode) {
     <input class="in" name="n" maxlength="30" placeholder="Add a name" aria-label="Add a name" autocapitalize="words" autocorrect="off" autocomplete="off" enterkeyhint="done">
     <button type="submit" class="pill">Add</button></form>` : "";
 }
-// The admin can close a group (closed/<group id>): dancers can't join it, but those in it can still leave.
-const closed = mode => !!live.closed[slug(mode)];
 function act(mode, list) {
   if (!LIVE || mode === ALL) return "";
   const mine = list.some(p => p.me);
   return `<div class="act" style="--c:${colorFor(mode)}">${live.locked && !admin ? `<span class="locked">${LOCK}Locked</span>`
-    : closed(mode) && !admin && !mine ? `<span class="locked">${LOCK}Closed</span>`
     : `<button type="button" class="${mine ? "leave" : "join"}" data-claim="${mine ? "" : "1"}" data-mode="${esc(mode)}"${live.ok ? "" : " disabled"}>${mine ? "Leave" : "Join"}</button>`}</div>`;
 }
 // A line's description: plain text for dancers; for the admin a button that opens a small editor in its place.
@@ -801,6 +833,15 @@ function fill(box, top, mode, list, end) {
   put(box.children[1], adder(mode));
   put(box.children[2], act(mode, list) + end);
 }
+// Admin: turn an All Skate block into a new group, or a group added that way back into All Skate.
+function morph(r) {
+  if (!LIVE || !admin) return "";
+  if (r.added) { const a = armed === "unmorph:" + r.i;
+    return `<button type="button" class="danger${a ? " armed" : ""}" data-unmorph="${r.i}">${a ? "Tap again: back to All Skate" : "Back to All Skate"}</button>`; }
+  if (r.sheetMode !== ALL || !model.kinds.length) return "";
+  return `<div class="morph"><span class="meta">Make this a group</span><div class="row">${model.kinds.map(k =>
+    `<button type="button" class="pill" data-morph="${esc(k)}" data-i="${r.i}">New ${esc(k)}</button>`).join("")}</div></div>`;
+}
 function toggle(drop, on) {
   drop.classList.toggle("open", on);
   drop.setAttribute("aria-hidden", String(!on));
@@ -824,7 +865,7 @@ function apply() {
   $$(".line").forEach(el => {
     const r = cell != null && model.rows[cell].line === +el.dataset.l ? model.rows[cell] : null;
     const drop = $(".drop", el);
-    if (r) { fill($(".card", drop), card(r, of(r.Mode)), r.Mode, of(r.Mode), ""); put($(".cn", drop), note(r)); }
+    if (r) { fill($(".card", drop), card(r, of(r.Mode)), r.Mode, of(r.Mode), morph(r)); put($(".cn", drop), note(r)); }
     toggle(drop, !!r);
     if (r && A.el) apRow($(".card", drop), r);
     put($(".desc", el), desc(model.lines[+el.dataset.l]));
@@ -838,7 +879,7 @@ function apply() {
     $(".g-head", el).setAttribute("aria-expanded", String(on));
     toggle($(".drop", el), on);
   });
-  put($("#hint"), LIVE && !live.locked && model.cast.some(g => g.Group !== ALL && !closed(g.Group)) ? "Tap a color to join" : "Tap a block");
+  put($("#hint"), LIVE && !live.locked ? "Tap a color to join" : "Tap a block");
   put($("#none"), model.cast.some(g => of(g.Group).length) ? "" : "No names yet");
 }
 
@@ -846,6 +887,10 @@ $("#main").addEventListener("click", e => {
   const c = e.target.closest(".cell"), g = e.target.closest(".g-head"), b = e.target.closest("[data-claim], [data-rm]");
   const d = e.target.closest("[data-desc]"), ab = e.target.closest("[data-ap]");
   if (ab) return audioAct(ab);
+  const mo = e.target.closest("[data-morph]"), um = e.target.closest("[data-unmorph]");
+  if (mo) return send("modes/" + rowKey(model.rows[+mo.dataset.i]), mo.dataset.morph);
+  if (um) { const r = model.rows[+um.dataset.unmorph];
+    return arm("unmorph:" + r.i, () => patch({ ["modes/" + rowKey(r)]: null, ["claims/" + rowKey(r)]: null })); }
   if (d) {
     editing = { id: d.dataset.desc, text: live.notes[d.dataset.desc] || d.dataset.base || "" };
     apply();
@@ -856,7 +901,7 @@ $("#main").addEventListener("click", e => {
     return;
   }
   if (e.target.closest("[data-dcancel]")) { editing = null; return apply(); }
-  if (b && b.dataset.rm) return send(`claims/${slug(b.dataset.mode)}/${b.dataset.rm}`, null);
+  if (b && b.dataset.rm) return send(`claims/${gid(b.dataset.mode)}/${b.dataset.rm}`, null);
   if (b) return claim(b.dataset.mode, !!b.dataset.claim);
   if (c) {
     const i = +c.dataset.i;
@@ -1121,8 +1166,11 @@ async function connect() {
     d.onValue(fb.at(), s => {
       const v = s.val() || {}, msg = v.msg || null;
       const fresh = live.loaded && msg && (!live.msg || live.msg.at !== msg.at);  // a new message, not one already there on load
-      Object.assign(live, { loaded: true, people: v.people || {}, claims: v.claims || {}, notes: v.notes || {}, closed: v.closed || {}, timer: v.timer || null, msg, locked: v.locked === true });
-      store.set("live", JSON.stringify({ claims: live.claims, notes: live.notes,
+      Object.assign(live, { loaded: true, people: v.people || {}, claims: v.claims || {}, notes: v.notes || {}, timer: v.timer || null, msg, locked: v.locked === true });
+      const modes = v.modes || {}, remap = JSON.stringify(modes) !== JSON.stringify(live.modes);
+      live.modes = modes;
+      if (remap && raw) show(raw, model.at);
+      store.set("live", JSON.stringify({ claims: live.claims, notes: live.notes, modes: live.modes,
         people: Object.fromEntries(Object.entries(live.people).map(([id, p]) => [id, { name: p.name, avatar: p.avatar }])) }));
       const mine = me && live.people[me.id];
       if (mine && mine.avatar && mine.avatar !== me.avatar) { me.avatar = mine.avatar; store.set("avatar", mine.avatar); }  // changed on another phone
@@ -1183,12 +1231,12 @@ function setName(raw, avatar) {
 
 function claim(mode, on) {
   if (!me) { pending = mode; return ask(); }
-  if (fb && (admin || !live.locked && !(on && closed(mode)))) send(`claims/${slug(mode)}/${me.id}`, on ? fb.serverTimestamp() : null);
+  if (fb && (admin || !live.locked)) send(`claims/${gid(mode)}/${me.id}`, on ? fb.serverTimestamp() : null);
 }
 function addTo(mode, raw) {
   const name = tidy(raw), id = slug(name);
   if (!id || !fb || !live.ok) return false;
-  patch({ [`people/${id}/name`]: (live.people[id] || {}).name || name, [`claims/${slug(mode)}/${id}`]: fb.serverTimestamp() });
+  patch({ [`people/${id}/name`]: (live.people[id] || {}).name || name, [`claims/${gid(mode)}/${id}`]: fb.serverTimestamp() });
   return true;
 }
 function kick(id) {
@@ -1203,7 +1251,7 @@ function folks() {
   const groups = model ? model.cast.map(g => g.Group) : [];
   return [...ids].map(id => {
     const p = live.people[id] || {};
-    return { id, name: p.name || id, avatar: p.avatar, on: !!p.conns, in: groups.filter(m => (live.claims[slug(m)] || {})[id] != null) };
+    return { id, name: p.name || id, avatar: p.avatar, on: !!p.conns, in: groups.filter(m => (live.claims[gid(m)] || {})[id] != null) };
   }).sort((a, b) => b.on - a.on || a.name.localeCompare(b.name));
 }
 // Destructive buttons take two taps: the first arms it for a few seconds.
@@ -1276,15 +1324,6 @@ function paint() {
           <span class="p-in">${p.in.map(m => `<span style="color:${colorFor(m)}">${esc(abbr(m))}</span>`).join("")}</span>
           <button type="button" class="x${a ? " armed" : ""}" data-kick="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">${a ? "Remove" : CROSS}</button></div>`;
       }).join("") || '<div class="meta">Nobody yet</div>');
-      const gs = model ? model.cast.map(g => g.Group).filter(m => m !== ALL) : [];
-      const open = gs.filter(m => !closed(m)).length;
-      $("#n-open").textContent = gs.length && open < gs.length ? open + "/" + gs.length : "";
-      put($("#glist"), gs.map(m => {
-        const on = !closed(m), n = (roster(m)).length;
-        return `<div class="p-row${on ? "" : " shut"}" style="--c:${colorFor(m)}"><i class="dot"></i><span class="gn">${esc(m)}</span>
-          <span class="meta">${n || ""}</span>
-          <button type="button" class="gs ${on ? "on" : "off"}" data-gate="${esc(m)}" aria-pressed="${on}" aria-label="${esc(m)}: ${on ? "open, tap to close" : "closed, tap to open"}">${on ? "Open" : "Closed"}</button></div>`;
-      }).join("") || '<div class="meta">No groups</div>');
       $("#clear").classList.toggle("armed", armed === "clear");
       $("#clear").textContent = armed === "clear" ? "Tap again to clear" : "Clear everything";
     }
@@ -1299,9 +1338,6 @@ $("#admin").addEventListener("click", e => {
   if (b.id === "peek") { peek = !peek; admin = boss && !peek; tool = armed = editing = null; paint(); }
   else if (b.dataset.tool) { tool = tool === b.dataset.tool ? null : b.dataset.tool; paint(); }
   else if (b.id === "lock") send("locked", !live.locked);
-  else if (b.dataset.gate) send("closed/" + slug(b.dataset.gate), closed(b.dataset.gate) ? null : true);
-  else if (b.dataset.gall) patch({ closed: b.dataset.gall === "open" ? null
-    : Object.fromEntries(model.cast.map(g => g.Group).filter(m => m !== ALL).map(m => [slug(m), true])) });
   else if (b.dataset.min) { startTimer(+b.dataset.min); tool = null; paint(); }
   else if (b.dataset.kick) arm("kick:" + b.dataset.kick, () => kick(b.dataset.kick));
   else if (b.id === "clear") arm("clear", () => patch({ people: null, claims: null }));
@@ -1426,7 +1462,7 @@ if (LIVE) {
   const name = tidy(store.get("name"));
   if (slug(name)) me = { id: slug(name), name, avatar: store.get("avatar") || undefined };
   // last known names first, so they are there before the database answers (and with no signal)
-  try { const saved = JSON.parse(store.get("live")); if (saved) { live.people = saved.people || {}; live.claims = saved.claims || {}; live.notes = saved.notes || {}; } } catch {}
+  try { const saved = JSON.parse(store.get("live")); if (saved) { live.people = saved.people || {}; live.claims = saved.claims || {}; live.notes = saved.notes || {}; live.modes = saved.modes || {}; } } catch {}
 }
 paint();
 unlock();

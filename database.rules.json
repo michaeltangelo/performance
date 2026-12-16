@@ -34,8 +34,8 @@
         "$other": { ".validate": false }
       },
       "locked": { ".validate": "newData.isBoolean()" },
-      "closed": {
-        "$group": { ".validate": "$group.length <= 60 && newData.val() === true" }
+      "modes": {
+        "$row": { ".validate": "$row.length <= 60 && newData.isString() && newData.val().length >= 1 && newData.val().length <= 30" }
       },
       "$other": { ".validate": false }
     }

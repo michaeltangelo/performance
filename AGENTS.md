@@ -39,7 +39,7 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
 - Everything is under `/live`: `people/<id>` (`name`, `avatar`, and `conns/<key>: true` for each open page, removed by the
   database when the phone drops off), `claims/<group>/<person id>` (time joined, which is the display order),
   `timer` (`end` in database time and `len`, both ms), `msg` (`text`, at most 140 characters, and `at`, database
-  time), `notes/<line id>` (a line's description, at most 280 characters), `closed/<group id>: true` and `locked`.
+  time), `notes/<line id>` (a line's description, at most 280 characters), `modes/<row key>` (an added group) and `locked`.
 - Line descriptions: one short line of text under each line of the song map (Intro, Chorus 1, ...), stored in the
   database under `notes/<slug of the line name>` (so "Chorus 1" is `chorus-1`), not in the Sheet, so an edit
   shows on every phone at once. Admins tap it ("Add a description" when empty) to edit in place; Enter or Save
@@ -49,11 +49,16 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
   same `notes` rule, no deploy needed). The admin taps the note in an open card to edit it (it starts with the
   current text); saving it empty, or unchanged from the Sheet, brings the Sheet's note back. Renaming a Section in the
   Sheet orphans its note. With live off the Sheet's note shows.
-- Open and closed groups: the admin row's Groups pill lists every group (not All Skate) with an Open / Closed switch,
-  plus Open all and Close all; the pill shows how many are open ("7/9") when any is closed. A closed group is stored as
-  `closed/<group id>: true` (open is no entry). Dancers see "Closed" instead of Join; people already in it stay and can
-  still Leave; the admin can still join it or add names. The global Lock still wins over everything. "Clear everything"
-  leaves the open/closed state alone. Michael asked for this on 2026-12-16 to keep the class fluid.
+- Added groups: in an All Skate block's card the admin has "New Spotlight" / "New Solo Jazz" (one button per kind found
+  in the Sheet's group names, the name without its number). It stores `modes/<row key>` = the kind (same row key as block
+  notes). The page then numbers every group of that kind again in song order (a new group between Spotlight 2 and 3 is
+  Spotlight 3; the old 3 to 7 show as 4 to 8). Only kinds with an added group are renumbered. Claims stay keyed by the
+  group's id, not its shown name: a Sheet group keeps `slug()` of its Sheet name ("spotlight-3" even while shown as
+  Spotlight 4), an added group uses its row key, so dancers stay with their block (`gid()`, `build()`). A group keeps its
+  color when renumbered; added groups take one from `EXTRA`. An added group's card has "Back to All Skate" (two taps),
+  which removes it and its names. The Sheet is never changed; "Clear everything" leaves added groups alone; renaming the
+  Section in the Sheet or making that row a group there drops the override. Michael asked for this on 2026-12-16 (an
+  open/close-per-group panel built first was a misunderstanding and was removed).
 - Preview: the admin row's Preview pill turns the admin tools off on that phone (`admin = boss && !peek`) so the page
   is exactly what a dancer sees, locks included; only "Back to admin" stays in the row. Not remembered on reload.
 - Timer bar (sticky at the top): the admin has +1 min and End, which sets the end to now so every phone shows
