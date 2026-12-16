@@ -108,13 +108,19 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
 - A stretch is what a block plays and loops: the tapped row plus the rows right before and after with the same Mode,
   except All Skate (so tapping any "Solo Jazz 2" row loops all three). Lead-in is one 8-count earlier: the previous
   index of `eights`, or `8 * 60 / BPM` s (2.2 s if unknown), clamped at 0.
-- The loop is any run of rows (`A.loop = { a, b }`). Loop in a card arms that block's stretch; while it is on, the card
-  shows the range ("Loop Chorus 3 · A1, band → A2, band · 48 counts") and two steppers, ‹ Start › and ‹ End ›, each
-  moving that edge one row (never past a row with no time, never below one row). So a half-phrase block can take in
-  its neighbours. The looped blocks have a white line above them and are never dimmed (`inl`). A card whose row is in
-  the loop plays and loops the loop; any other card its own stretch, and its Loop replaces the loop. Moving an edge
-  past the playhead sends the playhead to the loop's start; shrinking past the open card's row moves the card onto
-  the loop. Michael asked for this on 2026-12-16.
+- The loop is any run of rows (`A.loop = { a, b }`), so a half-phrase block can loop with the blocks around it. Loop in a
+  card arms that block's stretch. It is edited on the map, with no text (Michael, 2026-12-16: "design by visuals"; the
+  design came from a Gemini Neon / GPT Sol debate): a white bracket over the looped blocks on each line it covers,
+  closed only at its two ends, and a handle (a white `‹ | ›` pill, 2 x 44 px) above each end. An arrow moves that end
+  one block; dragging the pill slides it, snapping to block edges, across lines, scrolling near the screen's edges.
+  A loop keeps one block at least and never takes in a row with no time. While a loop is on, every line gets 34 px of
+  room above its blocks for the handles (`body.looping`; the open card is kept still on screen when it appears or goes),
+  blocks outside the loop are dimmed, and the scrub line shows the loop's span. The handles sit above the blocks,
+  never on them or below (the open card is there), and are pushed apart when both ends are close, with a faint line
+  back to their cut. A card whose row is in the loop plays and loops the loop; any other card its own stretch, and
+  its Loop replaces the loop. Moving an end past the playhead sends it to the loop's start. Handle taps never play,
+  never move the open card, and hold the card's following for 1.5 s (`A.hold`); a drag is previewed in `A.drag` and
+  committed on release. `paintLoop()` draws all of it.
 - Bar at the bottom (play, section and time, speed chip 100-50%, loop badge, draggable scrub line) and, in an open
   card, one row: Play, Loop, Lead-in, Speed stepper. The card row is built once and changed in place, so a tapped
   button is never replaced. The bar stops its clicks at the bar (a tap on it must not close the open card). The playhead

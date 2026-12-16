@@ -232,50 +232,76 @@ else {
   ok(await m.page.getAttribute(ap(m, "loop"), "aria-pressed") === "false", "the card's Loop shows off");
 }
 
-step("Growing and shrinking a loop: a half-phrase block with its neighbours");
+step("Growing and shrinking a loop on the map: a half-phrase block with its neighbours");
 {
-  // a block that is its own stretch, with timed rows on both sides (Solo Jazz 1: the tenor half of Chorus 3 · A1)
+  // Solo Jazz 1: the tenor half of Chorus 3 · A1, with the band half before it and Chorus 3 · A2 after it
   const x = R.find(r => r.mode === "Solo Jazz 1") || R.find(r => r.mode !== "All Skate" && r.i > 0 && r.i < R.length - 1 && stretch(R, r.i, eights).a === r.i && stretch(R, r.i, eights).b === r.i);
   const i = x.i, loopIs = (a, b) => m.page.evaluate(([a, b]) => !!A.loop && A.loop.a === a && A.loop.b === b, [a, b]);
   const inl = () => m.page.$$eval(".cell.inl", cs => cs.map(c => +c.dataset.i));
-  const btn = k => ap(m, k), dis = k => m.page.$eval(btn(k), b => b.disabled);
-  const label = () => m.page.textContent(".drop.open .ap-rng p b");
+  const arrow = k => `.lh [data-edge="${k}"]`, dis = k => m.page.$eval(arrow(k), b => b.disabled);
+  const cardTop = () => m.page.$eval(".drop.open", e => Math.round(e.getBoundingClientRect().top));
   console.log(`  (row ${i}: ${x.sec}, ${x.mode})`);
   await m.page.evaluate(() => A.el.pause());
   if (await m.page.getAttribute(cellSel(i), "aria-expanded") !== "true") await click(m, cellSel(i));
-  await m.page.waitForSelector(".drop.open .ap:not([hidden])"); await sleep(260);
-  ok(await m.page.isHidden(".drop.open .ap-rng"), "with no loop the card has no Start / End");
-  await click(m, btn("loop"));
-  ok(await loopIs(i, i) && await m.page.isVisible(".drop.open .ap-rng"), "Loop arms the block alone and shows Start / End");
-  ok((await label()).startsWith(x.sec) && await dis("a+") && await dis("b-") && !(await dis("a-")) && !(await dis("b+")), `the label names it ("${await label()}"); only growing is possible`);
-  ok(JSON.stringify(await inl()) === JSON.stringify([i]), "the block has the loop mark on the map");
-  await click(m, btn("a-"));
-  ok(await loopIs(i - 1, i) && JSON.stringify(await inl()) === JSON.stringify([i - 1, i]), "‹ Start takes in the block before");
-  ok((await label()).includes(" → "), `the label shows the range ("${await label()}")`);
-  await click(m, btn("b+"));
-  ok(await loopIs(i - 1, i + 1) && (await inl()).length === 3, "End › takes in the block after");
-  ok(await m.page.getAttribute(cellSel(i), "aria-expanded") === "true" && await m.page.getAttribute(btn("loop"), "aria-pressed") === "true", "the card stays open with Loop on");
-  ok(await m.page.$eval(".drop.open .ap", e => [...e.querySelectorAll("button")].filter(b => b.offsetParent).every(b => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().width >= 44)), "Start / End buttons are at least 44 px");
-  ok(await m.page.$eval(".drop.open .card", e => e.scrollWidth <= e.clientWidth) && await noSideScroll(m), "nothing overflows");
+  await m.page.waitForSelector(".drop.open .ap:not([hidden])"); await sleep(300);
+  ok(await m.page.evaluate(() => !document.body.classList.contains("looping") && [...document.querySelectorAll(".lh")].every(h => h.hidden)), "with no loop: no handles, no room above the lines");
+  ok(await m.page.evaluate(() => !document.querySelector(".drop.open .ap").textContent.includes("Start")), "the card has no loop text");
+  const top0 = await cardTop();
+  await click(m, ap(m, "loop"));
+  ok(await loopIs(i, i) && await m.page.evaluate(() => document.body.classList.contains("looping")), "Loop arms the block alone");
+  ok(Math.abs(await cardTop() - top0) <= 1, "the open card stays where it was on the screen when the room for the handles appears");
+  ok(await m.page.isVisible(".lh[data-k=a]") && await m.page.isVisible(".lh[data-k=b]") && JSON.stringify(await inl()) === JSON.stringify([i]), "both handles show, the block is in the loop");
+  ok(await m.page.evaluate(() => getComputedStyle(document.querySelector(`.cell:not(.inl):not([aria-expanded="true"])`)).opacity === "0.35"), "blocks outside the loop are dimmed");
+  ok(await dis("a+") && await dis("b-") && !(await dis("a-")) && !(await dis("b+")), "one block: only the outward arrows work");
+  await sleep(1000);  // after the nudge
+  ok(await m.page.$$eval(".lh button", bs => bs.every(b => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth; })), "handle arrows are 44 px and on screen");
+  ok(await m.page.evaluate(i => { const c = document.querySelector(`.cell[data-i="${i}"]`).getBoundingClientRect(); return [...document.querySelectorAll(".lh")].every(h => h.getBoundingClientRect().bottom <= c.top + 0.5); }, i), "the handles sit above the blocks, never on them");
+  ok(await m.page.isVisible("#ply-s u"), "the scrub line shows the loop's span");
+  await click(m, arrow("a-"));
+  ok(await loopIs(i - 1, i) && JSON.stringify(await inl()) === JSON.stringify([i - 1, i]), "the start handle's ‹ takes in the block before");
+  ok(await m.page.evaluate(() => A.el.paused), "and makes no sound");
+  await click(m, arrow("b+"));
+  ok(await loopIs(i - 1, i + 1), "the end handle's › takes in the block after");
+  ok(await m.page.getAttribute(cellSel(i), "aria-expanded") === "true" && await m.page.getAttribute(ap(m, "loop"), "aria-pressed") === "true", "the card stays open with Loop on");
+  ok(await m.page.evaluate(([a, b]) => { const segs = [...document.querySelectorAll(".lseg:not(.lead)")], lines = new Set(); for (let k = a; k <= b; k++) lines.add(document.querySelector(`.cell[data-i="${k}"]`).closest(".bar"));
+    return segs.length === lines.size && segs.filter(e => e.classList.contains("a")).length === 1 && segs.filter(e => e.classList.contains("b")).length === 1; }, [i - 1, i + 1]), "one bracket per line the loop covers, closed only at its two ends");
+  if (R[i - 2] && R[i - 2].line !== R[i - 1].line) {
+    await click(m, arrow("a-"));
+    ok(await loopIs(i - 2, i + 1) && await m.page.$$eval(".lseg:not(.lead)", e => e.length) === 2 && await m.page.evaluate(() => document.querySelector(".lseg.a").closest(".bar") !== document.querySelector(".lseg.b").closest(".bar")),
+      "‹ again crosses into the line above: the bracket runs over both lines, the start handle moves up there");
+    await shot(m, "loop-2lines-390");
+    await click(m, arrow("a+"));
+  }
+  ok(await noSideScroll(m), "nothing scrolls sideways");
   await shot(m, "loop-range-390");
   const t0 = R[i - 1].as, t1 = R[i + 1].ae;
-  await click(m, btn("play"));
+  await click(m, ap(m, "play"));
   ok(await until(m, ([a, b]) => !A.el.paused && A.el.currentTime >= a && A.el.currentTime < b, [t0, t0 + 1.5]) >= 0, "the card's Play plays the whole loop from its start");
   await m.page.evaluate(t => { A.el.currentTime = t; }, t1 - 0.8);
   ok(await until(m, ([a, b]) => A.el.currentTime >= a && A.el.currentTime < b, [t0, t0 + 2]) >= 0, "and wraps from the end of the block after to the start of the block before");
   await m.page.evaluate(() => A.el.pause());
   await m.page.evaluate(t => { A.el.currentTime = t; }, t0 + 0.5);
-  await click(m, btn("a+"));
-  ok(await loopIs(i, i + 1) && near(await now(m), R[i].as, 0.05), "Start › past the playhead moves the playhead to the new start");
-  await click(m, btn("a+"));
-  ok(await loopIs(i + 1, i + 1) && await m.page.evaluate(j => cell === j, i + 1), "shrinking past the open card's block moves the card into the loop");
-  ok(await dis("a+") && await dis("b-"), "one block left: it can't shrink further");
-  await click(m, btn("a-")); await click(m, btn("a-"));
-  await click(m, cellSel(i - 1));  // open another block in the loop
+  await click(m, arrow("a+"));
+  ok(await loopIs(i, i + 1) && near(await now(m), R[i].as, 0.05), "start › past the playhead moves the playhead to the new start");
+  ok(await m.page.getAttribute(cellSel(i), "aria-expanded") === "true", "the card stays on its block");
+  // drag the end handle back onto the tapped block's own right edge
+  const from = await m.page.$eval(".lh[data-k=b]", h => { const r = h.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  const to = await m.page.$eval(cellSel(i), c => { const r = c.getBoundingClientRect(); return { x: r.right - 2, y: r.top + r.height / 2 }; });
+  await m.page.mouse.move(from.x, from.y); await m.page.mouse.down();
+  await m.page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
+  ok(await m.page.evaluate(() => !!A.drag && document.querySelector(".lh[data-k=b]").classList.contains("drag")), "dragging the end handle previews the new range");
+  await m.page.mouse.move(to.x, to.y, { steps: 6 }); await m.page.mouse.up();
+  ok(await loopIs(i, i), "dropping it on the block's own right edge shrinks the loop back to that block");
+  ok(await m.page.evaluate(() => A.drag === null && !document.querySelector(".lh.drag")), "and the drag is over");
+  ok(await m.page.getAttribute(cellSel(i), "aria-expanded") === "true", "a drag doesn't close the open card");
+  await click(m, arrow("a-")); await click(m, arrow("b+"));
+  await click(m, cellSel(i - 1));  // another block in the loop
   await m.page.waitForSelector(".drop.open .ap:not([hidden])"); await sleep(260);
-  ok(await loopIs(i - 1, i + 1) && await m.page.getAttribute(btn("loop"), "aria-pressed") === "true" && await m.page.isVisible(".drop.open .ap-rng"), "any block in the loop shows it in its card");
-  await click(m, btn("loop"));
-  ok(await m.page.evaluate(() => A.loop === null) && (await inl()).length === 0 && await m.page.isHidden(".drop.open .ap-rng"), "Loop off clears the range and the marks");
+  ok(await loopIs(i - 1, i + 1) && await m.page.getAttribute(ap(m, "loop"), "aria-pressed") === "true", "any block in the loop shows Loop on in its card");
+  const top1 = await cardTop();
+  await click(m, ap(m, "loop"));
+  ok(await m.page.evaluate(() => A.loop === null && !document.body.classList.contains("looping")) && (await inl()).length === 0 && await m.page.isHidden("#ply-s u"), "Loop off clears the bracket, the handles, the dimming and the span");
+  ok(Math.abs(await cardTop() - top1) <= 1, "and the open card stays put when the room above the lines goes");
   await click(m, ".ply-go");  // playing again, as the next step expects
 }
 
@@ -571,9 +597,12 @@ for (const width of [320, 390, 1280]) {
   await v.page.click(cellSel(short.r.i));
   await v.page.waitForSelector(".drop.open .ap:not([hidden])");
   await sleep(300);
-  await v.page.click(ap(v, "loop"));  // with Loop on, so Start / End are measured too
-  ok(await v.page.$eval(".drop.open .ap", e => { const w = e.getBoundingClientRect().width; return [...e.querySelectorAll("button")].filter(b => b.offsetParent).every(b => { const r = b.getBoundingClientRect(); return r.height >= 44 && r.width >= 44 && r.right <= e.getBoundingClientRect().right + 0.5; }) && w > 0; }), "card buttons (Start / End too) are 44 px and inside the card");
+  await v.page.click(ap(v, "loop"));  // with Loop on, so the handles are measured too
+  await sleep(1000);  // after the handles' nudge
+  ok(await v.page.$eval(".drop.open .ap", e => { const w = e.getBoundingClientRect().width; return [...e.querySelectorAll("button")].filter(b => b.offsetParent).every(b => { const r = b.getBoundingClientRect(); return r.height >= 44 && r.width >= 44 && r.right <= e.getBoundingClientRect().right + 0.5; }) && w > 0; }), "card buttons are 44 px and inside the card");
   ok(await v.page.$eval(".drop.open .ap", e => [...e.querySelectorAll("button")].every(b => b.scrollWidth <= b.clientWidth + 1)), "no button text is clipped");
+  ok(await v.page.$$eval(".lh:not([hidden]) button", bs => bs.length === 4 && bs.every(b => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth; })) && await noSideScroll(v), "both loop handles are 44 px and on screen");
+  await shot(v, `loop-${width}`);
   await v.page.click(ap(v, "loop"));  // off again
   await v.page.click(ap(v, "play"));
   await until(v, () => !A.el.paused && A.el.currentTime > 0);
