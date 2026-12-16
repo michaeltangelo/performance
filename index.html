@@ -123,6 +123,12 @@
   .cn:empty { display: none; }
   .cn .d-btn { color: var(--muted); font-size: 14px; margin-top: 9px; }
   .cn .d-edit { margin-top: 11px; }
+  /* a group's shared notes: everyone reads them, the group's dancers edit them */
+  .gn:empty { display: none; }
+  .gn { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .gn h3 { margin: 0 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.13em; text-transform: uppercase; color: var(--faint); }
+  .gn p, .gn .d-btn { margin: 0; font-size: 14px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
+  .gn .d-btn.empty { font-size: 13px; }
   /* admin: the dancers' view instead of the admin tools */
   #admin.peek .tools > :not(#peek) { display: none; }
 
@@ -542,7 +548,7 @@ let group = null;  // name of the open group in the cast list
 let hi = null;     // group highlighted in the map (the last one picked in either place)
 
 // Live session state. people: id -> { name, conns }, claims: group id -> person id -> time joined.
-const live = { ok: false, loaded: false, fail: false, people: {}, claims: {}, notes: {}, modes: {}, timer: null, msg: null, locked: false, skew: 0 };
+const live = { ok: false, loaded: false, fail: false, people: {}, claims: {}, notes: {}, gnotes: {}, modes: {}, timer: null, msg: null, locked: false, skew: 0 };
 let fb = null;      // the database SDK, once it has loaded
 let conn = null;    // this phone's presence entry under people/<me>/conns
 let me = null;      // { id, name } once a name is entered
@@ -552,7 +558,7 @@ let peek = false;   // the admin is previewing the page as a dancer sees it
 let tool = null;    // open admin dropdown: "timer" or "people"
 let armed = null;   // a destructive button waiting for its second tap
 let pending = null; // group to join once a name is entered
-let editing = null; // admin: { id, text } of the line description being edited
+let editing = null; // { id, text } of the note being edited: a line's or block's (admin), or a group's ("g:<group id>")
 let lost = Date.now(), ticking = 0, ran = null, rang = null;
 
 // Who dances in a group, in the order they joined.
@@ -719,7 +725,7 @@ function show(data, at) {
       <div class="desc"></div>
       <div class="bar">${l.phrases.map(p => `<div class="phrase" style="--w:${p.total}">${p.rows.map(block).join("")}</div>`).join("")}${
         l.total < model.widest ? `<span class="spacer" style="--w:${model.widest - l.total}"></span>` : ""}</div>
-      <div class="drop" aria-hidden="true"><div><div class="card">${SLOTS}<div class="cn"></div></div></div></div>
+      <div class="drop" aria-hidden="true"><div><div class="card">${SLOTS}<div class="cn"></div><div class="gn"></div></div></div></div>
     </div>`).join("");
 
   const cast = model.cast.map(g => {
@@ -816,12 +822,15 @@ function desc(l) {
     </form>`;
   return `<button type="button" class="d-btn${text ? "" : " empty"}" data-desc="${esc(id)}" aria-label="Edit the description of ${esc(l.name)}">${text ? esc(text) : "Add a description"}${PENCIL}</button>`;
 }
+const noteText = id => id.startsWith("g:") ? live.gnotes[id.slice(2)] : live.notes[id];
 function saveDesc(f) {
   if (!fb || !live.ok) return;
-  let text = f.d.value.replace(/\s+/g, " ").trim().slice(0, MAXDESC);
+  const id = f.dataset.id, g = id.startsWith("g:");
+  let text = g ? f.d.value.replace(/[ \t]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, MAXGN)  // a group's notes keep their lines
+    : f.d.value.replace(/\s+/g, " ").trim().slice(0, MAXDESC);
   if (text === (f.dataset.base || "")) text = "";  // a block's note set back to the Sheet's: drop the override
-  send("notes/" + f.dataset.id, text || null);
-  live.notes = { ...live.notes, [f.dataset.id]: text || undefined };  // show it now; the database echo follows
+  if (g) { send("gnotes/" + id.slice(2), text || null); live.gnotes = { ...live.gnotes, [id.slice(2)]: text || undefined }; }
+  else { send("notes/" + id, text || null); live.notes = { ...live.notes, [id]: text || undefined }; }  // show it now; the database echo follows
   editing = null;
   apply();
 }
@@ -836,6 +845,20 @@ function note(r) {
       <div class="row"><button type="button" class="pill" data-dcancel>Cancel</button><button type="submit" class="pill go-sm">Save</button></div>
     </form>`;
   return `<button type="button" class="d-btn${text ? "" : " empty"}" data-desc="${esc(id)}" data-base="${esc(base)}" aria-label="Edit the note for ${esc(r.Section)}">${text ? esc(text) : "Add a note"}${PENCIL}</button>`;
+}
+// A group's shared notes (gnotes/<group id>, so they follow the group when it is renumbered): plain text in the block's card.
+// Everyone reads them; the group's own dancers and the admin edit them (the page checks, not the database).
+const MAXGN = 1000;
+function gnote(r, list) {
+  if (!LIVE || r.Mode === ALL) return "";
+  const g = gid(r.Mode), id = "g:" + g, text = live.gnotes[g] || "", mine = list.some(p => p.me);
+  const head = "<h3>Group notes</h3>";
+  if (!admin && !mine) return text ? head + `<p>${esc(text)}</p>` : "";
+  if (editing && editing.id === id) return head + `<form class="d-edit" data-id="${esc(id)}" data-multi>
+      <textarea class="in" name="d" rows="4" maxlength="${MAXGN}" placeholder="Counts, cues, who goes where: everyone can read it" aria-label="Notes for ${esc(r.Mode)}">${esc(editing.text)}</textarea>
+      <div class="row"><button type="button" class="pill" data-dcancel>Cancel</button><button type="submit" class="pill go-sm">Save</button></div>
+    </form>`;
+  return head + `<button type="button" class="d-btn${text ? "" : " empty"}" data-desc="${esc(id)}" aria-label="Edit the notes for ${esc(r.Mode)}">${text ? esc(text) : mine ? "Add notes for your group" : "Add group notes"}${PENCIL}</button>`;
 }
 function fill(box, top, mode, list, end) {
   put(box.children[0], top + chips(mode, list));
@@ -874,7 +897,7 @@ function apply() {
   $$(".line").forEach(el => {
     const r = cell != null && model.rows[cell].line === +el.dataset.l ? model.rows[cell] : null;
     const drop = $(".drop", el);
-    if (r) { fill($(".card", drop), card(r, of(r.Mode)), r.Mode, of(r.Mode), morph(r)); put($(".cn", drop), note(r)); }
+    if (r) { fill($(".card", drop), card(r, of(r.Mode)), r.Mode, of(r.Mode), morph(r)); put($(".cn", drop), note(r)); put($(".gn", drop), gnote(r, of(r.Mode))); }
     toggle(drop, !!r);
     if (r && A.el) apRow($(".card", drop), r);
     put($(".desc", el), desc(model.lines[+el.dataset.l]));
@@ -899,9 +922,9 @@ $("#main").addEventListener("click", e => {
   const mo = e.target.closest("[data-morph]"), um = e.target.closest("[data-unmorph]");
   if (mo) return send("modes/" + rowKey(model.rows[+mo.dataset.i]), mo.dataset.morph);
   if (um) { const r = model.rows[+um.dataset.unmorph];
-    return arm("unmorph:" + r.i, () => patch({ ["modes/" + rowKey(r)]: null, ["claims/" + rowKey(r)]: null })); }
+    return arm("unmorph:" + r.i, () => patch({ ["modes/" + rowKey(r)]: null, ["claims/" + rowKey(r)]: null, ["gnotes/" + rowKey(r)]: null })); }
   if (d) {
-    editing = { id: d.dataset.desc, text: live.notes[d.dataset.desc] || d.dataset.base || "" };
+    editing = { id: d.dataset.desc, text: noteText(d.dataset.desc) || d.dataset.base || "" };
     apply();
     const t = $(`.d-edit[data-id="${CSS.escape(editing.id)}"] textarea`);
     if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
@@ -915,7 +938,7 @@ $("#main").addEventListener("click", e => {
   if (c) {
     const i = +c.dataset.i;
     cell = cell === i ? null : i;
-    if (editing && editing.id.startsWith("row-")) editing = null;
+    if (editing && /^(row-|g:)/.test(editing.id)) editing = null;
     hi = cell == null || c.dataset.mode === ALL ? null : c.dataset.mode;
     if (cell === i && A.el && !A.el.paused) { if (tapJump(i)) { A.fol = A.had = true; follow(); } else A.fol = false; }  // music playing: jump there and follow again; paused: stay silent
   } else if (g) {
@@ -935,7 +958,7 @@ document.addEventListener("click", e => {
   apply();
 });
 $("#main").addEventListener("keydown", e => {
-  if (e.key === "Enter" && !e.shiftKey && e.target.closest(".d-edit")) { e.preventDefault(); saveDesc(e.target.form); }
+  if (e.key === "Enter" && !e.shiftKey && e.target.closest(".d-edit:not([data-multi])")) { e.preventDefault(); saveDesc(e.target.form); }
   if (e.key === "Escape" && e.target.closest(".d-edit")) { editing = null; apply(); }
 });
 $("#main").addEventListener("submit", e => {
@@ -1215,11 +1238,11 @@ async function connect() {
     d.onValue(fb.at(), s => {
       const v = s.val() || {}, msg = v.msg || null;
       const fresh = live.loaded && msg && (!live.msg || live.msg.at !== msg.at);  // a new message, not one already there on load
-      Object.assign(live, { loaded: true, people: v.people || {}, claims: v.claims || {}, notes: v.notes || {}, timer: v.timer || null, msg, locked: v.locked === true });
+      Object.assign(live, { loaded: true, people: v.people || {}, claims: v.claims || {}, notes: v.notes || {}, gnotes: v.gnotes || {}, timer: v.timer || null, msg, locked: v.locked === true });
       const modes = v.modes || {}, remap = JSON.stringify(modes) !== JSON.stringify(live.modes);
       live.modes = modes;
       if (remap && raw) show(raw, model.at);
-      store.set("live", JSON.stringify({ claims: live.claims, notes: live.notes, modes: live.modes,
+      store.set("live", JSON.stringify({ claims: live.claims, notes: live.notes, gnotes: live.gnotes, modes: live.modes,
         people: Object.fromEntries(Object.entries(live.people).map(([id, p]) => [id, { name: p.name, avatar: p.avatar }])) }));
       const mine = me && live.people[me.id];
       if (mine && mine.avatar && mine.avatar !== me.avatar) { me.avatar = mine.avatar; store.set("avatar", mine.avatar); }  // changed on another phone
@@ -1389,7 +1412,7 @@ $("#admin").addEventListener("click", e => {
   else if (b.id === "lock") send("locked", !live.locked);
   else if (b.dataset.min) { startTimer(+b.dataset.min); tool = null; paint(); }
   else if (b.dataset.kick) arm("kick:" + b.dataset.kick, () => kick(b.dataset.kick));
-  else if (b.id === "clear") arm("clear", () => patch({ people: null, claims: null }));
+  else if (b.id === "clear") arm("clear", () => patch({ people: null, claims: null, gnotes: null }));
 });
 $("#custom").addEventListener("submit", e => {
   e.preventDefault();
@@ -1511,7 +1534,7 @@ if (LIVE) {
   const name = tidy(store.get("name"));
   if (slug(name)) me = { id: slug(name), name, avatar: store.get("avatar") || undefined };
   // last known names first, so they are there before the database answers (and with no signal)
-  try { const saved = JSON.parse(store.get("live")); if (saved) { live.people = saved.people || {}; live.claims = saved.claims || {}; live.notes = saved.notes || {}; live.modes = saved.modes || {}; } } catch {}
+  try { const saved = JSON.parse(store.get("live")); if (saved) { live.people = saved.people || {}; live.claims = saved.claims || {}; live.notes = saved.notes || {}; live.gnotes = saved.gnotes || {}; live.modes = saved.modes || {}; } } catch {}
 }
 paint();
 unlock();

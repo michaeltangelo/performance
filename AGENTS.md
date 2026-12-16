@@ -39,7 +39,8 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
 - Everything is under `/live`: `people/<id>` (`name`, `avatar`, and `conns/<key>: true` for each open page, removed by the
   database when the phone drops off), `claims/<group>/<person id>` (time joined, which is the display order),
   `timer` (`end` in database time and `len`, both ms), `msg` (`text`, at most 140 characters, and `at`, database
-  time), `notes/<line id>` (a line's description, at most 280 characters), `modes/<row key>` (an added group) and `locked`.
+  time), `notes/<line id>` (a line's description, at most 280 characters), `gnotes/<group id>` (a group's shared notes),
+  `modes/<row key>` (an added group) and `locked`.
 - Line descriptions: one short line of text under each line of the song map (Intro, Chorus 1, ...), stored in the
   database under `notes/<slug of the line name>` (so "Chorus 1" is `chorus-1`), not in the Sheet, so an edit
   shows on every phone at once. Admins tap it ("Add a description" when empty) to edit in place; Enter or Save
@@ -59,6 +60,11 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
   which removes it and its names. The Sheet is never changed; "Clear everything" leaves added groups alone; renaming the
   Section in the Sheet or making that row a group there drops the override. Michael asked for this on 2026-12-16 (an
   open/close-per-group panel built first was a misunderstanding and was removed).
+- Group notes: plain text shared by a group, in the card of each of its blocks under "Group notes", stored as
+  `gnotes/<group id>` (the same id as its claims, so the notes stay with a renumbered group; at most 1000 characters,
+  line breaks kept). Everyone reads them; the group's own dancers and the admin edit them (tap, then Save; Enter is a
+  new line). The page enforces who edits, not the database. Saving it empty removes it. "Clear everything" and "Back to
+  All Skate" remove group notes with the names. Michael asked for this on 2026-12-16. With live off there are none.
 - Preview: the admin row's Preview pill turns the admin tools off on that phone (`admin = boss && !peek`) so the page
   is exactly what a dancer sees, locks included; only "Back to admin" stays in the row. Not remembered on reload.
 - Timer bar (sticky at the top): the admin has +1 min and End, which sets the end to now so every phone shows

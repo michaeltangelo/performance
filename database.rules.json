@@ -27,6 +27,9 @@
       "notes": {
         "$line": { ".validate": "$line.length <= 60 && newData.isString() && newData.val().length >= 1 && newData.val().length <= 280" }
       },
+      "gnotes": {
+        "$group": { ".validate": "$group.length <= 60 && newData.isString() && newData.val().length >= 1 && newData.val().length <= 1000" }
+      },
       "msg": {
         ".validate": "newData.hasChildren(['text', 'at'])",
         "text": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 140" },

@@ -17,6 +17,9 @@ Last updated 2026-12-16. The class is on 2026-12-16, evening Malaysia time (abou
 - Added 2026-12-16: the admin can turn an All Skate block into a new Spotlight or Solo Jazz group in class; groups are
   renumbered in song order and dancers stay with their block (see "Added groups" in `AGENTS.md`). The `modes` rule is
   deployed. Checked with the emulator in Chromium and WebKit, not on the deployed page or a real phone.
+- Added 2026-12-16: group notes, plain text in a block's card that the group's own dancers (and the admin) edit and
+  everyone reads (see "Group notes" in `AGENTS.md`). The `gnotes` rule is deployed. Checked with the emulator in
+  Chromium and WebKit, not on the deployed page or a real phone.
 - Checked on 2026-12-15 on the deployed page with headless Chromium, three browsers at once (two dancers and the
   admin with the real code): join and leave, admin add and remove, lock, timer start, +1 min, stop and
   "Time's up", a phone going offline, clear everything. The database was left empty afterwards.
