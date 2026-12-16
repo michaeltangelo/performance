@@ -1183,7 +1183,7 @@ function seek(t, a) {  // moving the playhead out of a loop turns the loop off; 
   tick();
 }
 function rate(r) {
-  A.el.defaultPlaybackRate = A.el.playbackRate = A.rate = Math.round(Math.min(1, Math.max(0.5, r)) * 10) / 10;
+  A.el.defaultPlaybackRate = A.el.playbackRate = A.rate = Math.round(Math.min(1, Math.max(0.5, r)) * 20) / 20;
   tick();
 }
 function tapJump(i) { const s = span(i); if (s) seek(win({ a: i, b: i }).go, i); return !!s; }  // a tap plays from the tapped row itself; Play and Loop in its card take the whole stretch
@@ -1198,7 +1198,7 @@ function audioAct(b) {
     if (inLoop(i)) A.loop = null;
     else { A.loop = s; A.armed = true; if (t < w.go - 0.05 || t >= w.t1) seek(w.go, s.a); }
   } else if (k === "lead") A.lead = !A.lead;
-  else rate(A.rate + (k === "faster" ? 0.1 : -0.1));
+  else rate(A.rate + (k === "faster" ? 0.05 : -0.05));
   tick();
 }
 // Loop: back to its start (or lead-in) when its end is reached.
@@ -1295,7 +1295,7 @@ function setupAudio() {
     e.stopPropagation();  // a tap on the bar is not a tap outside the open card
     const b = e.target.closest("button");
     if (b === P.play) el.paused ? play() : el.pause();
-    else if (b === P.rate) rate(A.rate <= 0.5 ? 1 : A.rate - 0.1);
+    else if (b === P.rate) rate(A.rate <= 0.5 ? 1 : A.rate - 0.05);
     else if (b === P.loop) { A.loop = null; tick(); }
   });
   const at = e => { const r = P.s.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * dur(); };

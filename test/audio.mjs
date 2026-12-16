@@ -159,14 +159,14 @@ await shot(m, "loop-390");
 
 step("Speed");
 await click(m, ap(m, "slower")); await click(m, ap(m, "slower"));
-ok(await m.page.evaluate(() => A.el.playbackRate) === 0.8, "the card's minus twice sets playbackRate 0.8");
-ok(await m.page.textContent("#ply-rate") === "80%" && await m.page.textContent(".drop.open .ap-spd .stp b") === "80%", "the bar chip and the card both say 80%");
+ok(await m.page.evaluate(() => A.el.playbackRate) === 0.9, "the card's minus twice sets playbackRate 0.9");
+ok(await m.page.textContent("#ply-rate") === "90%" && await m.page.textContent(".drop.open .ap-spd .stp b") === "90%", "the bar chip and the card both say 90%");
 ok(await m.page.evaluate(() => A.el.preservesPitch === true), "pitch is kept");
 await click(m, "#ply-rate");
-ok(await m.page.textContent("#ply-rate") === "70%" && await m.page.textContent(".drop.open .ap-spd .stp b") === "70%", "the bar chip steps down to 70% and the card follows");
+ok(await m.page.textContent("#ply-rate") === "85%" && await m.page.textContent(".drop.open .ap-spd .stp b") === "85%", "the bar chip steps down to 85% and the card follows");
 await click(m, ap(m, "faster"));
-ok(await m.page.evaluate(() => A.el.playbackRate) === 0.8, "plus goes back to 0.8");
-for (let k = 0; k < 4; k++) await click(m, "#ply-rate");  // 70 60 50 100
+ok(await m.page.evaluate(() => A.el.playbackRate) === 0.9, "plus goes back to 0.9");
+for (let k = 0; k < 9; k++) await click(m, "#ply-rate");  // 85 80 75 70 65 60 55 50 100
 ok(await m.page.evaluate(() => A.el.playbackRate) === 1 && await m.page.textContent("#ply-rate") === "100%", "the chip wraps from 50% to 100%");
 ok(await m.page.$eval(ap(m, "faster"), b => b.disabled), "plus is disabled at 100%");
 
@@ -465,8 +465,8 @@ step("While the music plays, the open card is the section that plays");
       await seekTo(r.as + 0.4);
       await until(fo, i => cell === i, r.i, 3000);
       await sleep(150);
-      ok(await fo.page.getAttribute(ap(fo, "loop"), "aria-pressed") === "true" && await fo.page.getAttribute(ap(fo, "lead"), "aria-pressed") === "true" && await fo.page.textContent(".drop.open .ap-spd .stp b") === "80%" && await label() === "Pause",
-        `Solo Jazz 2 row ${r.i}: its card shows Loop on, Lead-in on, 80%, Pause`);
+      ok(await fo.page.getAttribute(ap(fo, "loop"), "aria-pressed") === "true" && await fo.page.getAttribute(ap(fo, "lead"), "aria-pressed") === "true" && await fo.page.textContent(".drop.open .ap-spd .stp b") === "90%" && await label() === "Pause",
+        `Solo Jazz 2 row ${r.i}: its card shows Loop on, Lead-in on, 90%, Pause`);
     }
     await click(fo, ap(fo, "loop")); await click(fo, ap(fo, "lead")); await click(fo, ap(fo, "faster")); await click(fo, ap(fo, "faster"));
     await click(fo, ".ply-go");

@@ -121,7 +121,7 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
   its Loop replaces the loop. Moving an end past the playhead sends it to the loop's start. Handle taps never play,
   never move the open card, and hold the card's following for 1.5 s (`A.hold`); a drag is previewed in `A.drag` and
   committed on release. `paintLoop()` draws all of it.
-- Bar at the bottom (play, section and time, speed chip 100-50%, loop badge, draggable scrub line) and, in an open
+- Bar at the bottom (play, section and time, speed chip 100-50% in 5% steps, loop badge, draggable scrub line) and, in an open
   card, one row: Play, Loop, Lead-in, Speed stepper. The card row is built once and changed in place, so a tapped
   button is never replaced. The bar stops its clicks at the bar (a tap on it must not close the open card). The playhead
   is a class (`now`) and `--p` on the block, moved from one `requestAnimationFrame` loop that runs only while playing.
