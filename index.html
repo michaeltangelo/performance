@@ -184,6 +184,13 @@
   .x { display: grid; place-items: center; min-width: 40px; height: 40px; margin-right: -12px; color: var(--muted); }
   .x.armed { margin-right: 0; padding: 0 2px; color: #ff8585; font-size: 13px; font-weight: 650; }
   .danger { display: block; width: 100%; height: 44px; margin-top: 10px; border-radius: 999px; border: 1px solid #4b2a2f; color: #ff8585; font-size: 14px; font-weight: 600; }
+  .g-all { margin: 0 0 6px; }
+  .g-all .pill { flex: 1; justify-content: center; height: 40px; }
+  .gs { min-width: 76px; height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 700; flex: none; }
+  .gs.on { background: var(--c); color: #111114; }
+  .gs.off { border: 1px solid #3c3c46; color: var(--muted); }
+  .p-row .gn { margin-right: auto; font-weight: 600; }
+  .p-row.shut .gn { color: var(--muted); }
   .danger.armed { background: #ff7a7a; border-color: #ff7a7a; color: #111114; }
 
   /* avatars: the picture beside a name, or an initial for a name an admin typed in */
@@ -316,6 +323,7 @@
     <div class="tools">
       <button type="button" class="pill" data-tool="timer" aria-expanded="false">Timer</button>
       <button type="button" class="pill" data-tool="people" aria-expanded="false">People <b id="n-on"></b></button>
+      <button type="button" class="pill" data-tool="groups" aria-expanded="false">Groups <b id="n-open"></b></button>
       <button type="button" class="pill" id="lock" aria-pressed="false">Lock</button>
       <button type="button" class="pill" id="peek" aria-pressed="false">Preview</button>
     </div>
@@ -338,6 +346,10 @@
     <div class="drop" id="tool-people" aria-hidden="true"><div><div class="card">
       <div id="plist"></div>
       <button type="button" class="danger" id="clear">Clear everything</button>
+    </div></div></div>
+    <div class="drop" id="tool-groups" aria-hidden="true"><div><div class="card">
+      <div class="row g-all"><button type="button" class="pill" data-gall="open">Open all</button><button type="button" class="pill" data-gall="close">Close all</button></div>
+      <div id="glist"></div>
     </div></div></div>
   </section>
   <main id="main"><div class="cols"><div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></div></main>
@@ -526,14 +538,14 @@ let group = null;  // name of the open group in the cast list
 let hi = null;     // group highlighted in the map (the last one picked in either place)
 
 // Live session state. people: id -> { name, conns }, claims: group id -> person id -> time joined.
-const live = { ok: false, loaded: false, fail: false, people: {}, claims: {}, notes: {}, timer: null, msg: null, locked: false, skew: 0 };
+const live = { ok: false, loaded: false, fail: false, people: {}, claims: {}, notes: {}, closed: {}, timer: null, msg: null, locked: false, skew: 0 };
 let fb = null;      // the database SDK, once it has loaded
 let conn = null;    // this phone's presence entry under people/<me>/conns
 let me = null;      // { id, name } once a name is entered
 let admin = false;  // the admin tools are on: boss, and not previewing
 let boss = false;   // this phone has the admin code
 let peek = false;   // the admin is previewing the page as a dancer sees it
-let tool = null;    // open admin dropdown: "timer" or "people"
+let tool = null;    // open admin dropdown: "timer", "people" or "groups"
 let armed = null;   // a destructive button waiting for its second tap
 let pending = null; // group to join once a name is entered
 let editing = null; // admin: { id, text } of the line description being edited
@@ -692,8 +704,7 @@ function show(data, at) {
         ${cast}
       </section>` : ""}
     </div>`;
-  apply();
-  fit();
+  paint();  // the admin's lists need the groups too
   if (A.el) { A.row = -2; paintA(); }  // new blocks: draw the playhead again
 }
 
@@ -743,10 +754,13 @@ function adder(mode) {
     <input class="in" name="n" maxlength="30" placeholder="Add a name" aria-label="Add a name" autocapitalize="words" autocorrect="off" autocomplete="off" enterkeyhint="done">
     <button type="submit" class="pill">Add</button></form>` : "";
 }
+// The admin can close a group (closed/<group id>): dancers can't join it, but those in it can still leave.
+const closed = mode => !!live.closed[slug(mode)];
 function act(mode, list) {
   if (!LIVE || mode === ALL) return "";
   const mine = list.some(p => p.me);
   return `<div class="act" style="--c:${colorFor(mode)}">${live.locked && !admin ? `<span class="locked">${LOCK}Locked</span>`
+    : closed(mode) && !admin && !mine ? `<span class="locked">${LOCK}Closed</span>`
     : `<button type="button" class="${mine ? "leave" : "join"}" data-claim="${mine ? "" : "1"}" data-mode="${esc(mode)}"${live.ok ? "" : " disabled"}>${mine ? "Leave" : "Join"}</button>`}</div>`;
 }
 // A line's description: plain text for dancers; for the admin a button that opens a small editor in its place.
@@ -824,7 +838,7 @@ function apply() {
     $(".g-head", el).setAttribute("aria-expanded", String(on));
     toggle($(".drop", el), on);
   });
-  put($("#hint"), LIVE && !live.locked ? "Tap a color to join" : "Tap a block");
+  put($("#hint"), LIVE && !live.locked && model.cast.some(g => g.Group !== ALL && !closed(g.Group)) ? "Tap a color to join" : "Tap a block");
   put($("#none"), model.cast.some(g => of(g.Group).length) ? "" : "No names yet");
 }
 
@@ -1107,7 +1121,7 @@ async function connect() {
     d.onValue(fb.at(), s => {
       const v = s.val() || {}, msg = v.msg || null;
       const fresh = live.loaded && msg && (!live.msg || live.msg.at !== msg.at);  // a new message, not one already there on load
-      Object.assign(live, { loaded: true, people: v.people || {}, claims: v.claims || {}, notes: v.notes || {}, timer: v.timer || null, msg, locked: v.locked === true });
+      Object.assign(live, { loaded: true, people: v.people || {}, claims: v.claims || {}, notes: v.notes || {}, closed: v.closed || {}, timer: v.timer || null, msg, locked: v.locked === true });
       store.set("live", JSON.stringify({ claims: live.claims, notes: live.notes,
         people: Object.fromEntries(Object.entries(live.people).map(([id, p]) => [id, { name: p.name, avatar: p.avatar }])) }));
       const mine = me && live.people[me.id];
@@ -1169,7 +1183,7 @@ function setName(raw, avatar) {
 
 function claim(mode, on) {
   if (!me) { pending = mode; return ask(); }
-  if (fb && (admin || !live.locked)) send(`claims/${slug(mode)}/${me.id}`, on ? fb.serverTimestamp() : null);
+  if (fb && (admin || !live.locked && !(on && closed(mode)))) send(`claims/${slug(mode)}/${me.id}`, on ? fb.serverTimestamp() : null);
 }
 function addTo(mode, raw) {
   const name = tidy(raw), id = slug(name);
@@ -1262,6 +1276,15 @@ function paint() {
           <span class="p-in">${p.in.map(m => `<span style="color:${colorFor(m)}">${esc(abbr(m))}</span>`).join("")}</span>
           <button type="button" class="x${a ? " armed" : ""}" data-kick="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">${a ? "Remove" : CROSS}</button></div>`;
       }).join("") || '<div class="meta">Nobody yet</div>');
+      const gs = model ? model.cast.map(g => g.Group).filter(m => m !== ALL) : [];
+      const open = gs.filter(m => !closed(m)).length;
+      $("#n-open").textContent = gs.length && open < gs.length ? open + "/" + gs.length : "";
+      put($("#glist"), gs.map(m => {
+        const on = !closed(m), n = (roster(m)).length;
+        return `<div class="p-row${on ? "" : " shut"}" style="--c:${colorFor(m)}"><i class="dot"></i><span class="gn">${esc(m)}</span>
+          <span class="meta">${n || ""}</span>
+          <button type="button" class="gs ${on ? "on" : "off"}" data-gate="${esc(m)}" aria-pressed="${on}" aria-label="${esc(m)}: ${on ? "open, tap to close" : "closed, tap to open"}">${on ? "Open" : "Closed"}</button></div>`;
+      }).join("") || '<div class="meta">No groups</div>');
       $("#clear").classList.toggle("armed", armed === "clear");
       $("#clear").textContent = armed === "clear" ? "Tap again to clear" : "Clear everything";
     }
@@ -1276,6 +1299,9 @@ $("#admin").addEventListener("click", e => {
   if (b.id === "peek") { peek = !peek; admin = boss && !peek; tool = armed = editing = null; paint(); }
   else if (b.dataset.tool) { tool = tool === b.dataset.tool ? null : b.dataset.tool; paint(); }
   else if (b.id === "lock") send("locked", !live.locked);
+  else if (b.dataset.gate) send("closed/" + slug(b.dataset.gate), closed(b.dataset.gate) ? null : true);
+  else if (b.dataset.gall) patch({ closed: b.dataset.gall === "open" ? null
+    : Object.fromEntries(model.cast.map(g => g.Group).filter(m => m !== ALL).map(m => [slug(m), true])) });
   else if (b.dataset.min) { startTimer(+b.dataset.min); tool = null; paint(); }
   else if (b.dataset.kick) arm("kick:" + b.dataset.kick, () => kick(b.dataset.kick));
   else if (b.id === "clear") arm("clear", () => patch({ people: null, claims: null }));

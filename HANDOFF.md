@@ -1,6 +1,6 @@
 # Handoff
 
-Last updated 2026-12-15. The class is on 2026-12-16, evening Malaysia time (about 11:00 UTC).
+Last updated 2026-12-16. The class is on 2026-12-16, evening Malaysia time (about 11:00 UTC).
 
 ## State
 
@@ -14,6 +14,8 @@ Last updated 2026-12-15. The class is on 2026-12-16, evening Malaysia time (abou
 - Added 2026-12-15, evening: the admin can replace a block's music note (in its card) with a choreo note, and a
   Preview pill shows the admin the dancers' page. Checked with the emulator (dancer and admin phones), not on the
   deployed page.
+- Added 2026-12-16: the admin's Groups panel opens and closes each group for joining (see "Live session" in
+  `AGENTS.md`). The `closed` rule is deployed. Checked with the emulator (dancer and admin phones), not on the deployed page.
 - Checked on 2026-12-15 on the deployed page with headless Chromium, three browsers at once (two dancers and the
   admin with the real code): join and leave, admin add and remove, lock, timer start, +1 min, stop and
   "Time's up", a phone going offline, clear everything. The database was left empty afterwards.
