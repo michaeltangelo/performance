@@ -124,7 +124,7 @@ await sleep(300);
 ok(await m.page.getAttribute(cellSel(short.r.i), "aria-expanded") === "true", "the card opens");
 ok(await m.page.evaluate(() => A.el.paused && A.el.currentTime === 0), "and the music stays paused at the start");
 ok(await m.page.textContent(ap(m, "play")) === "Play" && await m.page.getAttribute(ap(m, "loop"), "aria-pressed") === "false", "the card has Play, Loop (off), Lead-in and Speed");
-ok(await m.page.$eval(".drop.open .ap", e => [...e.querySelectorAll("button")].every(b => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().width >= 44)), "card buttons are at least 44 px");
+ok(await m.page.$eval(".drop.open .ap", e => [...e.querySelectorAll("button")].filter(b => b.offsetParent).every(b => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().width >= 44)), "card buttons are at least 44 px");
 ok(await m.page.$eval(".drop.open .card", e => e.scrollWidth <= e.clientWidth), "nothing in the card overflows");
 await shot(m, "card-390");
 
@@ -160,10 +160,10 @@ await shot(m, "loop-390");
 step("Speed");
 await click(m, ap(m, "slower")); await click(m, ap(m, "slower"));
 ok(await m.page.evaluate(() => A.el.playbackRate) === 0.8, "the card's minus twice sets playbackRate 0.8");
-ok(await m.page.textContent("#ply-rate") === "80%" && await m.page.textContent(".drop.open .stp b") === "80%", "the bar chip and the card both say 80%");
+ok(await m.page.textContent("#ply-rate") === "80%" && await m.page.textContent(".drop.open .ap-spd .stp b") === "80%", "the bar chip and the card both say 80%");
 ok(await m.page.evaluate(() => A.el.preservesPitch === true), "pitch is kept");
 await click(m, "#ply-rate");
-ok(await m.page.textContent("#ply-rate") === "70%" && await m.page.textContent(".drop.open .stp b") === "70%", "the bar chip steps down to 70% and the card follows");
+ok(await m.page.textContent("#ply-rate") === "70%" && await m.page.textContent(".drop.open .ap-spd .stp b") === "70%", "the bar chip steps down to 70% and the card follows");
 await click(m, ap(m, "faster"));
 ok(await m.page.evaluate(() => A.el.playbackRate) === 0.8, "plus goes back to 0.8");
 for (let k = 0; k < 4; k++) await click(m, "#ply-rate");  // 70 60 50 100
@@ -230,6 +230,53 @@ else {
   ok(await m.page.evaluate(() => A.loop === null) && await m.page.isHidden(".lp"), "scrubbing out of the loop turns it off");
   ok(near(await now(m), D * 0.92, 2), "and the song is where the finger left it");
   ok(await m.page.getAttribute(ap(m, "loop"), "aria-pressed") === "false", "the card's Loop shows off");
+}
+
+step("Growing and shrinking a loop: a half-phrase block with its neighbours");
+{
+  // a block that is its own stretch, with timed rows on both sides (Solo Jazz 1: the tenor half of Chorus 3 · A1)
+  const x = R.find(r => r.mode === "Solo Jazz 1") || R.find(r => r.mode !== "All Skate" && r.i > 0 && r.i < R.length - 1 && stretch(R, r.i, eights).a === r.i && stretch(R, r.i, eights).b === r.i);
+  const i = x.i, loopIs = (a, b) => m.page.evaluate(([a, b]) => !!A.loop && A.loop.a === a && A.loop.b === b, [a, b]);
+  const inl = () => m.page.$$eval(".cell.inl", cs => cs.map(c => +c.dataset.i));
+  const btn = k => ap(m, k), dis = k => m.page.$eval(btn(k), b => b.disabled);
+  const label = () => m.page.textContent(".drop.open .ap-rng p b");
+  console.log(`  (row ${i}: ${x.sec}, ${x.mode})`);
+  await m.page.evaluate(() => A.el.pause());
+  if (await m.page.getAttribute(cellSel(i), "aria-expanded") !== "true") await click(m, cellSel(i));
+  await m.page.waitForSelector(".drop.open .ap:not([hidden])"); await sleep(260);
+  ok(await m.page.isHidden(".drop.open .ap-rng"), "with no loop the card has no Start / End");
+  await click(m, btn("loop"));
+  ok(await loopIs(i, i) && await m.page.isVisible(".drop.open .ap-rng"), "Loop arms the block alone and shows Start / End");
+  ok((await label()).startsWith(x.sec) && await dis("a+") && await dis("b-") && !(await dis("a-")) && !(await dis("b+")), `the label names it ("${await label()}"); only growing is possible`);
+  ok(JSON.stringify(await inl()) === JSON.stringify([i]), "the block has the loop mark on the map");
+  await click(m, btn("a-"));
+  ok(await loopIs(i - 1, i) && JSON.stringify(await inl()) === JSON.stringify([i - 1, i]), "‹ Start takes in the block before");
+  ok((await label()).includes(" → "), `the label shows the range ("${await label()}")`);
+  await click(m, btn("b+"));
+  ok(await loopIs(i - 1, i + 1) && (await inl()).length === 3, "End › takes in the block after");
+  ok(await m.page.getAttribute(cellSel(i), "aria-expanded") === "true" && await m.page.getAttribute(btn("loop"), "aria-pressed") === "true", "the card stays open with Loop on");
+  ok(await m.page.$eval(".drop.open .ap", e => [...e.querySelectorAll("button")].filter(b => b.offsetParent).every(b => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().width >= 44)), "Start / End buttons are at least 44 px");
+  ok(await m.page.$eval(".drop.open .card", e => e.scrollWidth <= e.clientWidth) && await noSideScroll(m), "nothing overflows");
+  await shot(m, "loop-range-390");
+  const t0 = R[i - 1].as, t1 = R[i + 1].ae;
+  await click(m, btn("play"));
+  ok(await until(m, ([a, b]) => !A.el.paused && A.el.currentTime >= a && A.el.currentTime < b, [t0, t0 + 1.5]) >= 0, "the card's Play plays the whole loop from its start");
+  await m.page.evaluate(t => { A.el.currentTime = t; }, t1 - 0.8);
+  ok(await until(m, ([a, b]) => A.el.currentTime >= a && A.el.currentTime < b, [t0, t0 + 2]) >= 0, "and wraps from the end of the block after to the start of the block before");
+  await m.page.evaluate(() => A.el.pause());
+  await m.page.evaluate(t => { A.el.currentTime = t; }, t0 + 0.5);
+  await click(m, btn("a+"));
+  ok(await loopIs(i, i + 1) && near(await now(m), R[i].as, 0.05), "Start › past the playhead moves the playhead to the new start");
+  await click(m, btn("a+"));
+  ok(await loopIs(i + 1, i + 1) && await m.page.evaluate(j => cell === j, i + 1), "shrinking past the open card's block moves the card into the loop");
+  ok(await dis("a+") && await dis("b-"), "one block left: it can't shrink further");
+  await click(m, btn("a-")); await click(m, btn("a-"));
+  await click(m, cellSel(i - 1));  // open another block in the loop
+  await m.page.waitForSelector(".drop.open .ap:not([hidden])"); await sleep(260);
+  ok(await loopIs(i - 1, i + 1) && await m.page.getAttribute(btn("loop"), "aria-pressed") === "true" && await m.page.isVisible(".drop.open .ap-rng"), "any block in the loop shows it in its card");
+  await click(m, btn("loop"));
+  ok(await m.page.evaluate(() => A.loop === null) && (await inl()).length === 0 && await m.page.isHidden(".drop.open .ap-rng"), "Loop off clears the range and the marks");
+  await click(m, ".ply-go");  // playing again, as the next step expects
 }
 
 step("Taps on the bar and outside");
@@ -392,7 +439,7 @@ step("While the music plays, the open card is the section that plays");
       await seekTo(r.as + 0.4);
       await until(fo, i => cell === i, r.i, 3000);
       await sleep(150);
-      ok(await fo.page.getAttribute(ap(fo, "loop"), "aria-pressed") === "true" && await fo.page.getAttribute(ap(fo, "lead"), "aria-pressed") === "true" && await fo.page.textContent(".drop.open .stp b") === "80%" && await label() === "Pause",
+      ok(await fo.page.getAttribute(ap(fo, "loop"), "aria-pressed") === "true" && await fo.page.getAttribute(ap(fo, "lead"), "aria-pressed") === "true" && await fo.page.textContent(".drop.open .ap-spd .stp b") === "80%" && await label() === "Pause",
         `Solo Jazz 2 row ${r.i}: its card shows Loop on, Lead-in on, 80%, Pause`);
     }
     await click(fo, ap(fo, "loop")); await click(fo, ap(fo, "lead")); await click(fo, ap(fo, "faster")); await click(fo, ap(fo, "faster"));
@@ -524,8 +571,10 @@ for (const width of [320, 390, 1280]) {
   await v.page.click(cellSel(short.r.i));
   await v.page.waitForSelector(".drop.open .ap:not([hidden])");
   await sleep(300);
-  ok(await v.page.$eval(".drop.open .ap", e => { const w = e.getBoundingClientRect().width; return [...e.querySelectorAll("button")].every(b => { const r = b.getBoundingClientRect(); return r.height >= 44 && r.width >= 44 && r.right <= e.getBoundingClientRect().right + 0.5; }) && w > 0; }), "card buttons are 44 px and inside the card");
+  await v.page.click(ap(v, "loop"));  // with Loop on, so Start / End are measured too
+  ok(await v.page.$eval(".drop.open .ap", e => { const w = e.getBoundingClientRect().width; return [...e.querySelectorAll("button")].filter(b => b.offsetParent).every(b => { const r = b.getBoundingClientRect(); return r.height >= 44 && r.width >= 44 && r.right <= e.getBoundingClientRect().right + 0.5; }) && w > 0; }), "card buttons (Start / End too) are 44 px and inside the card");
   ok(await v.page.$eval(".drop.open .ap", e => [...e.querySelectorAll("button")].every(b => b.scrollWidth <= b.clientWidth + 1)), "no button text is clipped");
+  await v.page.click(ap(v, "loop"));  // off again
   await v.page.click(ap(v, "play"));
   await until(v, () => !A.el.paused && A.el.currentTime > 0);
   await v.page.click(ap(v, "loop"));

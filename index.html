@@ -251,6 +251,15 @@
   .ap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 13px; padding-top: 13px; border-top: 1px solid var(--line); }
   .ap .pill { height: 44px; padding: 0 6px; justify-content: center; gap: 6px; font-size: 14px; }
   .ap .pill svg { width: 14px; height: 14px; }
+  .ap-rng { grid-column: 1 / -1; }
+  .ap-rng p { margin: 0 0 4px; font-size: 13px; line-height: 1.35; color: var(--ink); }
+  .ap-rng p span { color: var(--muted); }
+  .ap-ends { display: flex; justify-content: space-between; }
+  .ap-rng .stp button { font-size: 26px; }
+  .ap-rng .stp b { min-width: 0; padding: 0 3px; font-size: 13px; }
+  /* the blocks the loop covers: a white line above them (yours have one below), never dimmed */
+  .cell.inl { opacity: 1; box-shadow: 0 -2px 0 var(--bg), 0 -5px 0 var(--ink); }
+  .cell.inl.mine { box-shadow: 0 -2px 0 var(--bg), 0 -5px 0 var(--ink), 0 2px 0 var(--bg), 0 5px 0 var(--ink); }
   .ap-spd { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--muted); }
   .stp { display: flex; align-items: center; }
   .stp button { width: 44px; height: 44px; border-radius: 50%; background: var(--cell); color: var(--ink); font-size: 22px; line-height: 1; }
@@ -740,7 +749,7 @@ function show(data, at) {
       </section>` : ""}
     </div>`;
   paint();  // the admin's people list needs the groups too
-  if (A.el) { A.row = -2; paintA(); }  // new blocks: draw the playhead again
+  if (A.el) { A.row = -2; A.ls = null; tick(); }  // new blocks: draw the playhead and the loop again
 }
 
 // Put the dancers' names in each block, falling back to first names, initials, then "S1".
@@ -946,6 +955,9 @@ const LOOPI = svg("ico", '<path d="M3 7V6a2 2 0 0 1 2-2h7.5M10.5 1.5L13 4l-2.5 2
 const AP = `<button type="button" class="pill" data-ap="play">${PLAY}${PAUSE}<span>Play</span></button>
   <button type="button" class="pill" data-ap="loop" aria-pressed="false">${LOOPI}Loop</button>
   <button type="button" class="pill" data-ap="lead" aria-pressed="false">Lead-in</button>
+  <div class="ap-rng" hidden><p><span>Loop</span> <b></b></p><div class="ap-ends">
+    <span class="stp"><button type="button" data-ap="a-" aria-label="Start the loop one block earlier">‹</button><b>Start</b><button type="button" data-ap="a+" aria-label="Start the loop one block later">›</button></span>
+    <span class="stp"><button type="button" data-ap="b-" aria-label="End the loop one block earlier">‹</button><b>End</b><button type="button" data-ap="b+" aria-label="End the loop one block later">›</button></span></div></div>
   <div class="ap-spd">Speed<span class="stp"><button type="button" data-ap="slower" aria-label="Slower">−</button><b class="t">100%</b><button type="button" data-ap="faster" aria-label="Faster">+</button></span></div>`;
 
 // Each row's place in the song file, in seconds: from the beat map (eights) when every row has counts, else the Sheet's Start / End.
@@ -962,12 +974,35 @@ function audioTimes() {
   if (A.loop && !(R[A.loop.b] && R[A.loop.a].ae > 0 && R[A.loop.b].ae > 0)) A.loop = null;
 }
 // What a block plays and loops: its row and the rows right before and after it with the same Mode (All Skate rows stay alone).
+const timed = r => !!r && r.ae > r.as;
 function span(i) {
-  const R = model.rows, ok = r => r && r.ae > r.as;
+  const R = model.rows, ok = timed;
   if (!ok(R[i])) return null;
   let a = i, b = i;
   if (R[i].Mode !== ALL) { while (ok(R[a - 1]) && R[a - 1].Mode === R[i].Mode) a--; while (ok(R[b + 1]) && R[b + 1].Mode === R[i].Mode) b++; }
   return { a, b };
+}
+// The loop is any run of rows (A.loop = { a, b }): Loop arms a block's stretch, then its card's Start and End move either edge one row.
+// A card whose row is in the loop plays and shows the loop; any other card its own stretch.
+const inLoop = i => !!A.loop && i != null && A.loop.a <= i && i <= A.loop.b;
+const own = i => inLoop(i) ? A.loop : span(i);
+function loopName({ a, b }) {
+  const R = model.rows, x = R[a], y = R[b], n = R.slice(a, b + 1).reduce((s, r) => s + (r.n || 0), 0);
+  const to = a === b ? "" : " → " + (y.lineName === x.lineName && y.Section.includes(" · ") ? y.Section.split(" · ").slice(1).join(" · ") : y.Section);
+  return x.Section + to + (n ? " · " + n + " counts" : "");
+}
+function edge(k) {
+  const R = model.rows;
+  let { a, b } = A.loop;
+  if (k === "a-" && timed(R[a - 1])) a--;
+  else if (k === "a+" && a < b) a++;
+  else if (k === "b-" && b > a) b--;
+  else if (k === "b+" && timed(R[b + 1])) b++;
+  else return;
+  A.loop = { a, b };
+  const w = win(A.loop), t = A.el.currentTime;
+  if (t < w.go - 0.05 || t >= w.t1) seek(w.go, a);
+  if (!inLoop(cell)) { cell = cell < a ? a : b; hi = R[cell].Mode === ALL ? null : R[cell].Mode; apply(); }  // the card stays on the loop
 }
 // t0, t1: the stretch; go: where playing it starts (one 8-count early with lead-in on).
 function win({ a, b }) {
@@ -1013,16 +1048,17 @@ function rate(r) {
 }
 function tapJump(i) { const s = span(i); if (s) seek(win({ a: i, b: i }).go, i); return !!s; }  // a tap plays from the tapped row itself; Play and Loop in its card take the whole stretch
 function audioAct(b) {
-  const el = A.el, k = b.dataset.ap, s = span(+b.closest(".ap").dataset.i);
+  const el = A.el, k = b.dataset.ap, i = +b.closest(".ap").dataset.i, s = own(i);
   if (!s) return;
   const w = win(s), t = el.currentTime;
   if (k === "play") {
     if (!el.paused && t >= w.go - 0.05 && t < w.t1) el.pause();
     else { seek(w.go, s.a); play(); }
   } else if (k === "loop") {
-    if (A.loop && A.loop.a === s.a && A.loop.b === s.b) A.loop = null;
+    if (inLoop(i)) A.loop = null;
     else { A.loop = s; if (t < w.go - 0.05 || t >= w.t1) seek(w.go, s.a); }
-  } else if (k === "lead") A.lead = !A.lead;
+  } else if (k[0] === "a" || k[0] === "b") { if (A.loop) edge(k); }
+  else if (k === "lead") A.lead = !A.lead;
   else rate(A.rate + (k === "faster" ? 0.1 : -0.1));
   tick();
 }
@@ -1072,20 +1108,33 @@ function paintA() {
   if (tx !== A.tx) P.time.textContent = A.tx = tx;
   const p = Math.min(1, t / D).toFixed(3);
   if (p !== A.p) { A.p = p; P.s.style.setProperty("--p", p); P.s.setAttribute("aria-valuenow", Math.round(p * 100)); }
-  const s = cell != null && model.rows[cell] && span(cell), w = s && win(s), here = !!w && !el.paused && t >= w.go - 0.05 && t < w.t1;
+  const s = cell != null && model.rows[cell] && own(cell), w = s && win(s), here = !!w && !el.paused && t >= w.go - 0.05 && t < w.t1;
   const sig = [el.paused, A.loop && A.loop.a + "-" + A.loop.b, A.rate, A.lead, cell, here].join();
   if (sig === A.sig) return;
   A.sig = sig;
   const pct = Math.round(A.rate * 100) + "%", flip = (b, on) => { b.children[0].toggleAttribute("hidden", on); b.children[1].toggleAttribute("hidden", !on); };  // svg has no .hidden
   flip(P.play, !el.paused); P.play.setAttribute("aria-label", el.paused ? "Play" : "Pause");
   P.rate.textContent = pct; P.loop.hidden = !A.loop;
+  const ls = A.loop ? A.loop.a + "-" + A.loop.b : "";
+  if (ls !== A.ls) {  // the loop's blocks on the map
+    A.ls = ls;
+    $$(".cell.inl").forEach(c => c.classList.remove("inl"));
+    if (A.loop) for (let i = A.loop.a; i <= A.loop.b; i++) { const c = $(`.cell[data-i="${i}"]`); if (c) c.classList.add("inl"); }
+  }
   const ap = $(".drop.open .ap:not([hidden])");
   if (!ap || !s) return;
   const q = a => $(`[data-ap="${a}"]`, ap);
   flip(q("play"), here); q("play").lastElementChild.textContent = here ? "Pause" : "Play";
-  q("loop").setAttribute("aria-pressed", String(!!A.loop && A.loop.a === s.a && A.loop.b === s.b));
+  const L = inLoop(cell), rng = $(".ap-rng", ap);
+  q("loop").setAttribute("aria-pressed", String(L));
+  rng.hidden = !L;
+  if (L) {
+    const { a, b } = A.loop, R = model.rows;
+    $("p b", rng).textContent = loopName(A.loop);
+    q("a-").disabled = !timed(R[a - 1]); q("a+").disabled = q("b-").disabled = a === b; q("b+").disabled = !timed(R[b + 1]);
+  }
   q("lead").setAttribute("aria-pressed", String(A.lead));
-  $(".stp b", ap).textContent = pct;
+  $(".ap-spd .stp b", ap).textContent = pct;
   q("slower").disabled = A.rate <= 0.5; q("faster").disabled = A.rate >= 1;
 }
 function frame() {

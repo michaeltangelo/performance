@@ -28,6 +28,10 @@ Last updated 2026-12-16. The class is on 2026-12-16, evening Malaysia time (abou
 On the page: the player bar, the playhead on the map, Play / Loop / Lead-in / Speed in a block's card, and the open
 card following the music. See "Audio" in `AGENTS.md`.
 
+- Added 2026-12-16: a loop can be grown or shrunk a block at a time (‹ Start › and ‹ End › in the card while Loop is
+  on), so a half-phrase block can loop with the blocks around it. Checked with `test/audio.mjs` (Chromium and WebKit),
+  not on a real phone.
+
 - The song is public at `https://perf-session-a7e783.web.app/blow-top.mp3` (Firebase Hosting; `firebase.json` serves
   the gitignored `media/` folder, so deploy from a checkout that has the MP3 there). Michael asked on 2026-12-15 for
   it to be available to dancers and taken down after the class: that step is in GitHub issue #1.

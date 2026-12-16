@@ -102,6 +102,13 @@ reads and writes directly (see "Live session"). Current state and next steps: `H
 - A stretch is what a block plays and loops: the tapped row plus the rows right before and after with the same Mode,
   except All Skate (so tapping any "Solo Jazz 2" row loops all three). Lead-in is one 8-count earlier: the previous
   index of `eights`, or `8 * 60 / BPM` s (2.2 s if unknown), clamped at 0.
+- The loop is any run of rows (`A.loop = { a, b }`). Loop in a card arms that block's stretch; while it is on, the card
+  shows the range ("Loop Chorus 3 · A1, band → A2, band · 48 counts") and two steppers, ‹ Start › and ‹ End ›, each
+  moving that edge one row (never past a row with no time, never below one row). So a half-phrase block can take in
+  its neighbours. The looped blocks have a white line above them and are never dimmed (`inl`). A card whose row is in
+  the loop plays and loops the loop; any other card its own stretch, and its Loop replaces the loop. Moving an edge
+  past the playhead sends the playhead to the loop's start; shrinking past the open card's row moves the card onto
+  the loop. Michael asked for this on 2026-12-16.
 - Bar at the bottom (play, section and time, speed chip 100-50%, loop badge, draggable scrub line) and, in an open
   card, one row: Play, Loop, Lead-in, Speed stepper. The card row is built once and changed in place, so a tapped
   button is never replaced. The bar stops its clicks at the bar (a tap on it must not close the open card). The playhead
